@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Person } from './api';
 
 const P: Record<string, string> = {
@@ -105,3 +105,27 @@ export function Stepper({ value, onChange, min = 0, max = 50, step = 1, label }:
 export const Empty = ({ icon, title, children }: { icon: string; title: string; children?: ComponentChildren }) => (
   <div class="empty"><div class="empty-icon"><Icon name={icon} size={36} /></div><h3>{title}</h3>{children}</div>
 );
+
+/** Liste von Wörtern als Chips: antippen zum Entfernen, Vorschläge zum Antippen, eigenes Wort eintippen */
+export function TagInput({ value, onChange, suggestions, placeholder, hard }: { value: string[]; onChange: (v: string[]) => void; suggestions: string[]; placeholder: string; hard?: boolean }) {
+  const [text, setText] = useState('');
+  const has = (w: string) => value.some((x) => x.toLowerCase() === w.toLowerCase());
+  const add = (w: string) => { const t = w.trim(); if (t && !has(t)) onChange([...value, t]); setText(''); };
+  return (
+    <div class="tag-input">
+      {value.length > 0 && (
+        <div class="chips">
+          {value.map((w) => <button type="button" class={`chip on ${hard ? 'hard' : ''}`} onClick={() => onChange(value.filter((x) => x !== w))} aria-label={`${w} entfernen`}>{w} <span aria-hidden="true">×</span></button>)}
+        </div>
+      )}
+      <div class="add-row">
+        <input value={text} placeholder={placeholder} onInput={(e) => { const v = e.currentTarget.value; if (/[,;]$/.test(v)) add(v.slice(0, -1)); else setText(v); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(text); } }} />
+        <button type="button" class="btn" onClick={() => add(text)} aria-label="Hinzufügen"><Icon name="plus" size={18} /></button>
+      </div>
+      <div class="chips suggest">
+        {suggestions.filter((s) => !has(s)).map((s) => <button type="button" class="chip" onClick={() => add(s)}>+ {s}</button>)}
+      </div>
+    </div>
+  );
+}

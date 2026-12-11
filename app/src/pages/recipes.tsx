@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { api, img, type Recipe, type RecipeDraft, type RecipeSummary, type Rating } from '../api';
-import { back, fail, go, loadRecipes, me, persons, personById, recipes, refresh, say, week } from '../state';
+import { back, fail, go, loadPersons, loadRecipes, me, persons, personById, recipes, refresh, say, week } from '../state';
 import { Avatar, Empty, Icon, RATING, RATING_TEXT, RatedAvatar, Sheet, Stepper, Thumb } from '../ui';
 import { ago, minutes, shrinkImage, SLOT_LABEL, addDays, dayShort, dateShort, today, monday } from '../util';
 import { fmtIngredient, parseIngredient, fmtAmount, unitLabel } from '../shared/units';
+import { conflicts, conflictText } from '../food';
+import { joinList, matchWord, splitList } from '../shared/dislikes';
 
 // ---------- Liste ----------
-type Filter = 'alle' | 'allen' | 'unbewertet' | 'lange';
+type Filter = 'alle' | 'allen' | 'passt' | 'unbewertet' | 'lange';
 
 export function RecipesPage() {
   const [q, setQ] = useState('');
@@ -22,6 +24,7 @@ export function RecipesPage() {
     if (q && !(r.title.toLowerCase().includes(q.toLowerCase()) || r.ing.some((i) => i.includes(q.toLowerCase())))) return false;
     if (tag && !r.tags.includes(tag)) return false;
     if (filter === 'allen') return active.every((p) => (r.ratings.find((x) => x.personId === p.id)?.value ?? 0) >= 0) && r.ratings.some((x) => x.value === 1);
+    if (filter === 'passt') return conflicts(r.ing, r.title, active.map((p) => p.id)).length === 0 && !active.some((p) => r.ratings.find((x) => x.personId === p.id)?.value === -1);
     if (filter === 'unbewertet') return !r.ratings.some((x) => x.personId === mine);
     if (filter === 'lange') return !r.lastCooked || r.lastCooked < addDays(today(), -28);
     return true;
@@ -38,7 +41,7 @@ export function RecipesPage() {
       </header>
       <div class="search"><Icon name="search" size={18} /><input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Rezept oder Zutat suchen" type="search" /></div>
       <div class="chips scroll">
-        {([['alle', 'Alle'], ['allen', 'Allen schmeckt’s'], ['unbewertet', 'Von mir unbewertet'], ['lange', 'Lange nicht gekocht']] as [Filter, string][]).map(([k, l]) =>
+        {([['alle', 'Alle'], ['allen', 'Allen schmeckt’s'], ['passt', 'Passt für alle'], ['unbewertet', 'Von mir unbewertet'], ['lange', 'Lange nicht gekocht']] as [Filter, string][]).map(([k, l]) =>
           <button class={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}
         {tags.map((t) => <button class={`chip tag ${tag === t ? 'on' : ''}`} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
       </div>
@@ -70,9 +73,19 @@ function RecipeCard({ r }: { r: RecipeSummary }) {
           {r.kcal ? <span><Icon name="flame" size={14} /> {r.kcal} kcal</span> : null}
         </div>
         <RatingDots ratings={r.ratings} />
+        <CardWarn r={r} />
       </div>
     </a>
   );
+}
+
+/** Auf der Karte: für wen passt das Rezept nicht (Allergie, Ernährung, mag nicht) */
+function CardWarn({ r }: { r: RecipeSummary }) {
+  const cs = conflicts(r.ing, r.title, persons.value.filter((p) => p.active).map((p) => p.id));
+  if (!cs.length) return null;
+  const hard = cs.some((c) => c.kind !== 'mag-nicht');
+  const who = [...new Set(cs.map((c) => c.person.name))];
+  return <div class={`card-warn ${hard ? 'hard' : ''}`} title={cs.map((c) => conflictText(c)).join('\n')}>{hard ? '⚠️' : '✋'} nicht für {who.join(', ')}</div>;
 }
 
 /** Kleine Gesichter: wer mag es, wer nicht */
@@ -84,6 +97,48 @@ export function RatingDots({ ratings }: { ratings: Rating[] }) {
     </div>
   );
 }
+
+/** Nach 🙅: „Was magst du daran nicht?“ – die angetippten Zutaten (oder ihre Gruppe, z. B. Feta → Käse) kommen auf die „mag nicht“-Liste */
+function WhySheet({ recipe, personId, onClose }: { recipe: Recipe; personId: number; onClose: () => void }) {
+  const p = personById(personId)!;
+  const known = splitList(p.dislikes);
+  // Vorschläge: Gruppe statt einzelner Sorte (Feta → Käse), ohne Doppelte und ohne Grundzutaten wie Salz oder Wasser
+  const basics = /^(salz|pfeffer|wasser|öl|zucker|mehl|olivenöl|rapsöl|sonnenblumenöl|butter|brühe|gemüsebrühe)$/i;
+  const opts = [...new Set(recipe.ingredients.map((i) => i.name).filter((n) => !basics.test(n)).map((n) => {
+    return groupForName(n) ?? n;
+  }))].filter((w) => !known.some((k) => k.toLowerCase() === w.toLowerCase() || matchWord(k, [w]).length));
+  const [pick, setPick] = useState<string[]>([]);
+  async function save() {
+    if (pick.length) {
+      try {
+        await api('PUT', `/api/persons/${p.id}`, { ...p, dislikes: joinList([...known, ...pick]) });
+        await loadPersons();
+        say(`Gemerkt: ${p.name} mag nicht ${pick.join(', ')}`);
+      } catch (e) { fail(e); return; }
+    }
+    onClose();
+  }
+  return (
+    <Sheet title={`Was mag ${p.name} daran nicht?`} onClose={onClose}>
+      <div class="form">
+        <p class="muted small">Tipp an, was gar nicht geht. Dann warnt die App auch bei anderen Rezepten damit. Gruppen werden erkannt: „Käse“ gilt auch für Feta, Parmesan usw.</p>
+        <div class="chips">
+          {opts.map((w) => <button class={`chip ${pick.includes(w) ? 'on' : ''}`} onClick={() => setPick(pick.includes(w) ? pick.filter((x) => x !== w) : [...pick, w])}>{w}</button>)}
+        </div>
+        <div class="row">
+          <button class="btn ghost" onClick={onClose}>Nur dieses Gericht</button>
+          <span class="grow" />
+          <button class="btn primary" onClick={save} disabled={!pick.length}>Merken</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+const groupForName = (n: string) => {
+  // Nur echte Lebensmittelgruppen nehmen, die die Zutat enthalten (Feta → Käse), nicht Ernährungs-Gruppen wie Milch/Gluten
+  for (const g of ['Käse', 'Pilze', 'Fisch', 'Meeresfrüchte', 'Nüsse', 'Zwiebeln', 'Oliven', 'Tomaten', 'Paprika', 'Kokos', 'Rosinen', 'scharf']) if (matchWord(g, [n]).length) return g;
+  return null;
+};
 
 // ---------- Import per Link ----------
 function ImportSheet({ onClose }: { onClose: () => void }) {
@@ -120,6 +175,7 @@ export function RecipePage({ id }: { id: number }) {
   const [done, setDone] = useState<Set<number>>(new Set());
   const [got, setGot] = useState<Set<number>>(new Set()); // Zutaten, die beim Kochen schon bereitliegen
   const [awake, setAwake] = useState(false);
+  const [why, setWhy] = useState<number | null>(null); // Person, die gerade 🙅 gewählt hat: was mag sie daran nicht?
   useEffect(() => { api<Recipe>('GET', `/api/recipes/${id}`).then((x) => { setR(x); setServings((s) => s || x.servings); }).catch(fail); }, [id, refresh.value]);
   // Beim Kochen: Bildschirm bleibt an, solange das Rezept offen ist
   useEffect(() => {
@@ -133,6 +189,10 @@ export function RecipePage({ id }: { id: number }) {
   }, [awake]);
   if (!r) return <div class="page"><p class="muted pad">Lädt …</p></div>;
   const scale = servings / r.servings;
+  const names = r.ingredients.map((i) => i.name);
+  const cs = conflicts(names, r.title, persons.value.filter((p) => p.active).map((p) => p.id));
+  // Pro Zutat: wer verträgt/mag sie nicht → kleiner Hinweis hinter der Zutat
+  const whoFor = (name: string) => [...new Set(cs.filter((c) => c.hits.includes(name)).map((c) => (c.kind === 'allergie' ? '⚠️ ' : '') + c.person.name))].join(', ');
 
   async function rate(personId: number, value: number | null) {
     const cur = r!.ratings.find((x) => x.personId === personId)?.value;
@@ -141,6 +201,7 @@ export function RecipePage({ id }: { id: number }) {
       const { ratings } = await api('POST', `/api/recipes/${id}/rating`, { personId, value: v });
       setR({ ...r!, ratings });
       loadRecipes().catch(() => {});
+      if (v === -1) setWhy(personId);
     } catch (e) { fail(e); }
   }
   async function remove() {
@@ -170,6 +231,12 @@ export function RecipePage({ id }: { id: number }) {
       {r.description && <p class="desc">{r.description}</p>}
       <button class="btn primary big" onClick={() => setPlanOpen(true)}><Icon name="calendar" size={18} /> In den Wochenplan</button>
 
+      {cs.length > 0 && (
+        <div class="fit-box" role="note">
+          {cs.map((c) => <div class={`fit ${c.kind}`}><Avatar p={c.person} size={22} /> <span>{conflictText(c)}</span></div>)}
+        </div>
+      )}
+
       <section class="section">
         <h2>Wer mag’s?</h2>
         <div class="ratings">
@@ -192,7 +259,7 @@ export function RecipePage({ id }: { id: number }) {
           {r.ingredients.map((i, n) => (
             <li class={got.has(n) ? 'done' : ''} onClick={() => { const x = new Set(got); x.has(n) ? x.delete(n) : x.add(n); setGot(x); }}>
               <span class="amt">{i.amount !== null ? `${fmtAmount(i.amount * scale, i.unit)} ${i.unit ? unitLabel(i.unit, i.amount * scale) : ''}` : ''}</span>
-              <span>{i.name}{i.note ? <span class="muted"> ({i.note})</span> : null}</span>
+              <span>{i.name}{i.note ? <span class="muted"> ({i.note})</span> : null}{whoFor(i.name) && <span class="ing-who"> {whoFor(i.name)}</span>}</span>
             </li>
           ))}
         </ul>
@@ -213,6 +280,7 @@ export function RecipePage({ id }: { id: number }) {
       </div>
       {r.sourceUrl && <p class="muted small">Quelle: <a href={r.sourceUrl} target="_blank" rel="noreferrer">{new URL(r.sourceUrl).hostname}</a></p>}
       {planOpen && <PlanSheet recipe={r} onClose={() => setPlanOpen(false)} />}
+      {why !== null && personById(why) && <WhySheet recipe={r} personId={why} onClose={() => setWhy(null)} />}
     </div>
   );
 }

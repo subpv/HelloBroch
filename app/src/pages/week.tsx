@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, img, type Meal, type RecipeSummary, type Slot } from '../api';
 import { fail, go, loadRecipes, persons, personById, recipes, refresh, say, week } from '../state';
 import { Avatar, Icon, RATING, Sheet, Stepper, Thumb } from '../ui';
+import { conflicts, conflictText } from '../food';
 import { addDays, dateShort, dayLong, monday, SLOT_LABEL, today, weekLabel, minutes } from '../util';
 
 export function WeekPage() {
@@ -56,6 +57,8 @@ export function WeekPage() {
 function MealRow({ m, onClick }: { m: Meal; onClick: () => void }) {
   const eaters = m.eaters.map(personById).filter(Boolean);
   const missing = persons.value.filter((p) => p.active && !m.eaters.includes(p.id));
+  const rs = m.recipeId ? recipes.value.find((x) => x.id === m.recipeId) : null;
+  const warn = rs ? warnings(rs, m.eaters).map((w) => w.text) : [];
   return (
     <button class={`meal ${m.recipeId ? '' : 'free'}`} onClick={onClick}>
       <Thumb class="meal-thumb" src={img(m.image)} title={m.title} />
@@ -68,6 +71,7 @@ function MealRow({ m, onClick }: { m: Meal; onClick: () => void }) {
           {missing.length > 0 && <span class="muted small">ohne {missing.map((p) => p.name).join(', ')}</span>}
         </div>
         {m.note && <div class="muted small">{m.note}</div>}
+        {warn.length > 0 && <div class="meal-warn">{warn[0]}{warn.length > 1 ? ` · +${warn.length - 1}` : ''}</div>}
       </div>
     </button>
   );
@@ -75,17 +79,12 @@ function MealRow({ m, onClick }: { m: Meal; onClick: () => void }) {
 
 const FREE = ['Auswärts', 'Reste', 'Bestellen', 'Brotzeit', 'Fällt aus'];
 
-/** Warnungen für ein Rezept bei diesen Mitessern: wer mag es nicht, Allergien */
+/** Warnungen für ein Rezept bei diesen Mitessern: Allergien, Ernährung, mag nicht, 🙅-Bewertung */
 function warnings(r: RecipeSummary, eaters: number[]) {
-  const out: { text: string; hard: boolean }[] = [];
+  const out = conflicts(r.ing, r.title, eaters).map((c) => ({ text: conflictText(c, false), hard: c.kind !== 'mag-nicht' }));
   for (const id of eaters) {
     const p = personById(id);
-    if (!p) continue;
-    const words = (s: string) => s.split(/[,;\n]/).map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 3);
-    const hit = (w: string) => r.ing.some((i) => i.includes(w)) || r.title.toLowerCase().includes(w);
-    for (const w of words(p.allergies)) if (hit(w)) out.push({ text: `⚠️ ${p.name}: ${w}`, hard: true });
-    for (const w of words(p.dislikes)) if (hit(w)) out.push({ text: `${p.name} mag kein ${w}`, hard: false });
-    if (r.ratings.find((x) => x.personId === id)?.value === -1) out.push({ text: `${RATING[-1]} ${p.name}`, hard: false });
+    if (p && r.ratings.find((x) => x.personId === id)?.value === -1) out.push({ text: `${RATING[-1]} ${p.name}`, hard: false });
   }
   return out;
 }

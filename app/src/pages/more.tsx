@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, isAndroid, session, setSession, type Person, type User } from '../api';
 import { fail, loadPersons, loadRecipes, me, persons, refresh, say } from '../state';
-import { Avatar, Icon, Sheet, Stepper } from '../ui';
+import { Avatar, Icon, Sheet, Stepper, TagInput } from '../ui';
+import { COMMON_ALLERGIES, COMMON_DISLIKES, joinList, splitList } from '../shared/dislikes';
 import { portionLabel } from '../util';
 import { APP_VERSION, checkForUpdate } from '../update';
 
@@ -40,7 +41,7 @@ export function MorePage() {
           {persons.value.map((p) => (
             <button class="list-row" onClick={() => setEditPerson(p)}>
               <Avatar p={p} size={36} />
-              <span class="grow"><b>{p.name}</b>{p.id === me.value?.personId && ' (ich)'}<br /><span class="muted small">{portionLabel(p.portion)}{!p.active && ' · isst meist nicht mit'}{p.username ? ` · Konto „${p.username}“` : ''}{p.allergies ? ` · ⚠️ ${p.allergies}` : ''}</span></span>
+              <span class="grow"><b>{p.name}</b>{p.id === me.value?.personId && ' (ich)'}<br /><span class="muted small">{portionLabel(p.portion)}{!p.active && ' · isst meist nicht mit'}{p.username ? ` · Konto „${p.username}“` : ''}{p.allergies ? ` · ⚠️ ${p.allergies}` : ''}{p.diet ? ` · ${p.diet}` : ''}{p.dislikes ? <><br />mag nicht: {p.dislikes}</> : null}</span></span>
               <Icon name="next" size={18} />
             </button>
           ))}
@@ -104,12 +105,12 @@ function PersonSheet({ p, onClose }: { p: Person | null; onClose: () => void }) 
   const [color, setColor] = useState(p?.color ?? (COLORS.find((c) => !persons.value.some((x) => x.color === c)) ?? COLORS[persons.value.length % COLORS.length]));
   const [portion, setPortion] = useState(p?.portion ?? 1);
   const [active, setActive] = useState(p?.active ?? true);
-  const [allergies, setAllergies] = useState(p?.allergies ?? '');
-  const [dislikes, setDislikes] = useState(p?.dislikes ?? '');
+  const [allergies, setAllergies] = useState(splitList(p?.allergies));
+  const [dislikes, setDislikes] = useState(splitList(p?.dislikes));
   const [diet, setDiet] = useState(p?.diet ?? '');
   async function save(e: Event) {
     e.preventDefault();
-    const body = { ...(p ?? {}), name, color, portion, active, allergies, dislikes, diet };
+    const body = { ...(p ?? {}), name, color, portion, active, allergies: joinList(allergies), dislikes: joinList(dislikes), diet };
     try {
       await api(p ? 'PUT' : 'POST', p ? `/api/persons/${p.id}` : '/api/persons', body);
       await loadPersons();
@@ -130,10 +131,15 @@ function PersonSheet({ p, onClose }: { p: Person | null; onClose: () => void }) 
         <div class="row"><span class="grow">{portionLabel(portion)}</span><Stepper value={portion} onChange={setPortion} min={0.25} max={3} step={0.25} /></div>
         <p class="muted small">1 = Erwachsene Portion, ½ = Kind, ¼ = Kleinkind. Danach richtet sich die Menge auf der Einkaufsliste.</p>
         <label class="check-row"><input type="checkbox" checked={active} onChange={(e) => setActive(e.currentTarget.checked)} /> Isst normalerweise mit</label>
-        <label>Allergien / Unverträglichkeiten<input value={allergies} onInput={(e) => setAllergies(e.currentTarget.value)} placeholder="z. B. Nüsse, Laktose" /></label>
-        <label>Mag nicht<input value={dislikes} onInput={(e) => setDislikes(e.currentTarget.value)} placeholder="z. B. Pilze, Koriander" /></label>
-        <label>Ernährung<input value={diet} onInput={(e) => setDiet(e.currentTarget.value)} placeholder="z. B. vegetarisch" /></label>
-        <p class="muted small">Bei Allergien und Abneigungen warnt der Wochenplan, wenn ein Rezept passende Zutaten enthält.</p>
+        <div class="field-label">Mag nicht</div>
+        <TagInput value={dislikes} onChange={setDislikes} suggestions={COMMON_DISLIKES} placeholder="z. B. Käse, Rosenkohl" />
+        <div class="field-label">Allergien / Unverträglichkeiten</div>
+        <TagInput value={allergies} onChange={setAllergies} suggestions={COMMON_ALLERGIES} placeholder="z. B. Nüsse" hard />
+        <div class="field-label">Ernährung</div>
+        <div class="chips">
+          {['', 'Vegetarisch', 'Vegan', 'Pescetarisch', 'Ohne Schwein'].map((d) => <button type="button" class={`chip ${diet.toLowerCase() === d.toLowerCase() ? 'on' : ''}`} onClick={() => setDiet(d)}>{d || 'Isst alles'}</button>)}
+        </div>
+        <p class="muted small">Gruppen werden erkannt: „Käse“ findet auch Feta und Parmesan, „Pilze“ auch Champignons. Rezepte zeigen dann, für wen etwas nicht passt, und der Wochenplan warnt.</p>
         <div class="row">
           {p && !p.userId && <button type="button" class="btn ghost danger" onClick={remove}><Icon name="trash" size={18} /> Entfernen</button>}
           <span class="grow" />

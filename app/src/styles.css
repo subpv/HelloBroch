@@ -302,3 +302,13 @@ textarea { resize: vertical; line-height: 1.5; }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-color-scheme: dark) { .toast-btn { color: #b8481c; } }
 .icon-btn-space { width: 36px; flex: none; }
+.chip.on.hard { background: var(--danger, #c2410c); border-color: var(--danger, #c2410c); }
+.chips.suggest .chip { font-size: .82rem; min-height: 32px; color: var(--muted); border-style: dashed; }
+.tag-input { display: flex; flex-direction: column; gap: .5rem; }
+.fit-box { border-radius: var(--radius); padding: .7rem .9rem; background: var(--warn-bg); display: flex; flex-direction: column; gap: .3rem; }
+.fit-box .fit { display: flex; align-items: center; gap: .5rem; font-size: .92rem; }
+.fit-box .fit.allergie { font-weight: 700; }
+.ing-who { font-size: .75rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.card-warn { font-size: .78rem; color: var(--muted); margin-top: .1rem; }
+.card-warn.hard { color: #c2410c; font-weight: 600; }
+.meal-warn { font-size: .78rem; color: var(--accent); font-weight: 600; }
