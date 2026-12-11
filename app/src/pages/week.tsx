@@ -299,7 +299,7 @@ function ClaudePlanSheet({ mon, onClose, onSaved }: { mon: string; onClose: () =
           <p class="muted">Claude füllt die freien Tage von {dayLong(from)} bis {dayLong(to)} mit euren Rezepten. Dabei zählen Bewertungen, Abneigungen, Allergien, was ihr zuletzt gegessen habt und das Training aus Sport. Wie viel jeder bekommt, rechnet die App aus.</p>
           <div class="field-label">Welche Mahlzeiten?</div>
           <div class="chips">{(['frueh', 'mittag', 'abend'] as const).map((s) => <button class={`chip ${slots.includes(s) ? 'on' : ''}`} onClick={() => setSlots(slots.includes(s) ? slots.filter((x) => x !== s) : [...slots, s])}>{SLOT_LABEL[s]}</button>)}</div>
-          <div class="field-label">Wünsche <span class="muted small">(optional)</span></div>
+          <div class="field-label">Wünsche (wenn ihr mögt)</div>
           <div class="chips">{WISHES.map((w) => <button class={`chip ${wishes.includes(w) ? 'on' : ''}`} onClick={() => setWishes(wishes.includes(w) ? wishes.filter((x) => x !== w) : [...wishes, w])}>{w}</button>)}</div>
           <input value={wish} onInput={(e) => setWish(e.currentTarget.value)} placeholder="z. B. Freitag Pizza-Abend, Mittwoch wenig Zeit" />
           {error && <p class="error">{error}</p>}
