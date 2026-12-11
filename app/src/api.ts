@@ -4,6 +4,8 @@ import type { Ingredient } from './shared/units';
 export interface Session { serverUrl: string; token: string }
 
 const KEY = 'hb.session';
+/** Eigener Server des Besitzers; die Android- und Desktop-App verbinden sich ohne Nachfrage damit (änderbar beim Anmelden). */
+export const DEFAULT_SERVER: string = (import.meta as any).env?.VITE_HB_SERVER ?? 'https://hellobroch.maidev.dk';
 export const isAndroid = () => (window as any).Capacitor?.getPlatform?.() === 'android';
 export const isTauri = () => !!(window as any).__TAURI_INTERNALS__ || location.protocol === 'tauri:' || location.hostname === 'tauri.localhost';
 /** Läuft die Oberfläche direkt vom HelloBroch-Server (Browser, Desktop-App nach Weiterleitung)? */

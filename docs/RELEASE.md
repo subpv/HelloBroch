@@ -26,7 +26,7 @@ Die Datei `hellobroch-release.jks` an einem sicheren Ort aufheben und `keystore.
 2. Nach ca. 10 Minuten gibt es:
    - das Docker-Image `ghcr.io/subpv/hellobroch:latest` (mit der neuen APK darin),
    - die APK zusätzlich unter **Releases** zum Herunterladen.
-3. Auf TrueNAS das Image ziehen und die App neu starten (siehe [TRUENAS.md](TRUENAS.md#4-update)).
+3. Auf TrueNAS das Image ziehen und die App neu starten (siehe [TRUENAS.md](TRUENAS.md#5-update)).
 
 Die Android-App erstinstallieren: APK aus dem Release aufs Handy laden und öffnen
 (einmal „Installation aus dieser Quelle erlauben“). Alle weiteren Updates installiert die App selbst vom Server.

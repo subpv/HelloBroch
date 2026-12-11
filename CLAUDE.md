@@ -1,6 +1,6 @@
 # HelloBroch – Notizen für Claude
 
-Private Familien-App (Wochenplan, Rezepte, Einkaufsliste) des Besitzers. Hobbyprojekt. Server auf TrueNAS SCALE,
+Private Familien-App (Wochenplan, Rezepte, Einkaufsliste) des Besitzers. Hobbyprojekt. Server auf TrueNAS SCALE unter `https://hellobroch.maidev.dk` (Cloudflare-Tunnel, Standard in `api.ts` → `DEFAULT_SERVER`),
 Apps für Android und Fedora. **Alles auf Deutsch** (Oberfläche, Texte, Anleitungen). Konzept und offene Schritte: `KONZEPT.md`.
 Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des Besitzers ist `subpv/sport`.
 

@@ -39,20 +39,29 @@ Ist das Paket auf GitHub privat, musst du es einmal öffentlich machen
 (GitHub → dein Profil → Packages → hellobroch → Package settings → Change visibility)
 oder in TrueNAS unter **Apps → Configuration → Docker Registries** deinen GitHub-Zugang eintragen.
 
-## 3. Apps verbinden
-- **Browser:** `http://<NAS-IP>:30090`
-- **Android:** APK installieren (siehe [RELEASE.md](RELEASE.md)), beim ersten Start die Adresse eingeben, z. B. `192.168.1.20:30090`.
+## 3. Von außen erreichbar: hellobroch.maidev.dk
+Wie bei juice über deinen Cloudflare-Tunnel:
+**Cloudflare Zero Trust → Networks → Tunnels → dein Tunnel → Public hostname → Add**
+- Subdomain `hellobroch`, Domain `maidev.dk`
+- Service `HTTP` → `<NAS-IP>:30090`
+
+(Läuft `cloudflared` als TrueNAS-App, die NAS-IP nehmen, nicht `localhost`.)
+Kein Cloudflare Access davorschalten: die Apps können diese Anmeldung nicht. HelloBroch hat eigene Konten.
+Danach `https://hellobroch.maidev.dk` öffnen und das erste Konto anlegen.
+
+## 4. Apps verbinden
+- **Browser:** `https://hellobroch.maidev.dk` (im Heimnetz geht auch `http://<NAS-IP>:30090`)
+- **Android:** APK installieren (siehe [RELEASE.md](RELEASE.md)), anmelden. Die App verbindet sich von selbst mit `hellobroch.maidev.dk`.
 - **Fedora:** `.rpm` aus dem GitHub-Release installieren:
   ```bash
   sudo dnf install ./HelloBroch-*.x86_64.rpm
   ```
-  Beim ersten Start die Server-Adresse eingeben. Danach lädt die Desktop-App die Oberfläche immer vom Server und ist damit automatisch aktuell.
+  Anmelden, fertig. Danach lädt die Desktop-App die Oberfläche immer vom Server und ist damit automatisch aktuell.
 
-Von unterwegs (z. B. im Supermarkt ohne WLAN) erreichst du den Server nur, wenn er von außen erreichbar ist,
-z. B. über Tailscale oder einen Cloudflare-Tunnel wie bei deinen anderen Apps. Ohne Verbindung zeigt die App
+Eine andere Adresse kannst du beim Anmelden unter „Server: … ändern“ eintragen. Ohne Verbindung zeigt die App
 die zuletzt geladene Einkaufsliste, und Abgehaktes wird später gesendet.
 
-## 4. Update
+## 5. Update
 Wenn eine neue Version gebaut wurde (siehe [RELEASE.md](RELEASE.md)), in der TrueNAS-Shell:
 ```bash
 sudo docker pull ghcr.io/subpv/hellobroch:latest
@@ -61,5 +70,5 @@ Dann die App in **Apps** einmal neu starten (oder bei der App auf **Update** kli
 - Browser und Desktop-App laden die neue Oberfläche von selbst.
 - Android-Apps zeigen „Neue Version ist da“ → **Aktualisieren** tippen.
 
-## 5. Sicherung
+## 6. Sicherung
 Mach Snapshots vom Dataset `hellobroch` (**Data Protection → Periodic Snapshot Tasks**). Darin steckt alles.
