@@ -25,20 +25,17 @@ Hobbyprojekt, läuft auf dem eigenen TrueNAS SCALE, Apps für Android und Fedora
 |---|---|---|
 | 1 | Server, Login, Haushalt/Personen, Rezepte (eigene + Import + Beispiele), Bewertungen, Update-Mechanik, TrueNAS | ✅ |
 | 2 | Wochenplan mit „wer isst mit“ + Gäste, Einkaufsliste mit Vorrat, Abteilungen, offline abhaken | ✅ |
-| 3 | Verbindung zur Sport-App: Kalorienbedarf pro Tag (Grundumsatz + Training, auch geplante Trainings), Vorschläge danach, größere Portion an Sporttagen | offen |
+| 3 | Verbindung zur Sport-App: Kalorienbedarf pro Tag (Grundumsatz + Training, auch geplante Trainings), Portionen nach Bedarf, Claude plant die Woche und schätzt Nährwerte | ✅ HelloBroch-Seite fertig; Sport braucht noch das Gegenstück (`docs/SPORT-PROMPT.md`) |
 | 4 | Essens-Tagebuch (freiwillig): „gegessen“ antippen bei geplanten Gerichten, freie Einträge (Frühstück, Snacks) | offen |
 
-## Schritt 3: Anbindung an Sport (Plan)
-Sport (`subpv/sport`, Node/Express/SQLite, ebenfalls auf TrueNAS) hat schon:
-- `coach_profiles`: Alter, Geschlecht, Gewicht, Größe → Grundumsatz (Mifflin-St Jeor)
-- `body_scans`: gemessenes Gewicht und Grundumsatz (`bmr_kcal`)
-- `activities`: Trainings mit Dauer, Distanz, Sportart
-- `plan_sessions`: **geplante** Trainings der nächsten Tage (wichtig für die Essensplanung im Voraus)
-
-Fehlt in Sport:
-1. Spalte `calories_kcal` in `activities` (Garmin und Strava liefern Kalorien, sie landen bisher nur im Beschreibungstext),
-   sonst Schätzung aus Sportart × Dauer × Gewicht (MET-Werte).
-2. Endpunkt z. B. `GET /api/energy?from=YYYY-MM-DD&to=YYYY-MM-DD` → pro Tag `{ date, bmr, activeKcal, plannedKcal, totalKcal }`.
-
-In HelloBroch: Person mit Sport-Konto verknüpfen (Sport-Adresse + Token), Tagesbedarf im Wochenplan anzeigen,
-Portionsfaktor an Sporttagen erhöhen, Rezepte mit passenden Kalorien (und Protein) vorschlagen.
+## Schritt 3: Anbindung an Sport und Claude
+- **Schnittstelle:** `docs/SPORT-SCHNITTSTELLE.md`. HelloBroch holt pro Person mit einem Schlüssel aus Sport alle 30 Minuten
+  Körperdaten, Ziel, erledigte und geplante Trainings mit Kalorien (14 Tage zurück und voraus).
+- **Bedarf und Portionen** (`app/src/shared/needs.ts`, vom Server und der App benutzt): Grundumsatz (gemessen oder Mifflin-St Jeor)
+  × Alltag + Training ± Ziel; Kinder nach Alters-Richtwert. Portion = Anteil der Mahlzeit ÷ kcal des Rezepts, begrenzt auf
+  ±⅓ um den üblichen Hunger. Schalter „Portionen nach Bedarf“ unter Mehr → Claude; aus = feste Portionsgrößen.
+  Die Einkaufsliste rechnet mit denselben Portionen.
+- **Claude** (`server/src/claude.ts`, `ai.ts`): wie in Sport über das Claude-Code-Programm mit `CLAUDE_CODE_OAUTH_TOKEN`
+  (Abo, kein API-Schlüssel), Aufrufe nacheinander, als Hintergrund-Aufgabe mit Abfrage (`/api/ai/jobs/:id`).
+  Schätzt Nährwerte neuer/geänderter Rezepte von selbst; schlägt freie Tage im Wochenplan vor
+  (Allergie-/Ernährungs-Konflikte sind vorher aussortiert, die Portionen rechnet die App). `HB_CLAUDE=mock` zum Testen.

@@ -1,5 +1,5 @@
 import { signal, computed } from '@preact/signals';
-import { api, type Me, type Person, type RecipeSummary } from './api';
+import { api, type AiStatus, type Me, type Person, type RecipeSummary } from './api';
 import { monday, today } from './util';
 
 export const me = signal<Me | null>(null);
@@ -33,7 +33,14 @@ export async function loadBase() {
   const [m, p] = await Promise.all([api<Me>('GET', '/api/me'), api<Person[]>('GET', '/api/persons')]);
   me.value = m; persons.value = p;
   loadRecipes().catch(() => {});
+  loadAi(); loadPantry();
 }
+/** Claude: eingerichtet? Limit? Läuft gerade etwas? */
+export const ai = signal<AiStatus | null>(null);
+export const loadAi = () => api<AiStatus>('GET', '/api/ai/status').then((a) => (ai.value = a)).catch(() => {});
+export const pantryKeys = signal<Set<string>>(new Set());
+export const loadPantry = () => api<{ key: string }[]>('GET', '/api/pantry').then((p) => (pantryKeys.value = new Set(p.map((x) => x.key)))).catch(() => {});
+
 export async function loadPersons() { persons.value = await api<Person[]>('GET', '/api/persons'); }
 export async function loadRecipes() { recipes.value = await api<RecipeSummary[]>('GET', '/api/recipes'); }
 

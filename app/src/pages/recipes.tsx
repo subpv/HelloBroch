@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { api, img, type Recipe, type RecipeDraft, type RecipeSummary, type Rating } from '../api';
-import { back, fail, go, loadPersons, loadRecipes, me, persons, personById, recipes, refresh, say, week } from '../state';
+import { api, img, waitJob, type Job, type PersonNeeds, type Recipe, type RecipeDraft, type RecipeSummary, type Rating } from '../api';
+import { ai, back, fail, go, loadAi, loadPersons, loadRecipes, me, myPerson, pantryKeys, persons, personById, recipes, refresh, say, week } from '../state';
 import { Avatar, Empty, Icon, RATING, RATING_TEXT, RatedAvatar, Sheet, Stepper, Thumb } from '../ui';
 import { ago, minutes, shrinkImage, SLOT_LABEL, addDays, dayShort, dateShort, today, monday } from '../util';
-import { fmtIngredient, parseIngredient, fmtAmount, unitLabel } from '../shared/units';
-import { conflicts, conflictText } from '../food';
+import { fmtIngredient, parseIngredient, fmtAmount, unitLabel, nameKey } from '../shared/units';
+import { badgesFor, conflicts, conflictText, kcalStr, portionStr } from '../food';
+import { portionFor } from '../shared/needs';
 import { joinList, matchWord, splitList } from '../shared/dislikes';
 
 // ---------- Liste ----------
@@ -33,9 +34,12 @@ export function RecipesPage() {
   return (
     <div class="page">
       <header class="page-head">
-        <h1>Rezepte</h1>
+        <div class="grow">
+          <p class="eyebrow">{greeting()}{myPerson.value ? `, ${myPerson.value.name}` : ''}!</p>
+          <h1>Was kochen wir?</h1>
+        </div>
         <div class="head-actions">
-          <button class="btn ghost" onClick={() => setImportOpen(true)}><Icon name="link" size={18} /> Import</button>
+          <button class="btn ghost" onClick={() => setImportOpen(true)}><Icon name="link" size={18} /> <span class="hide-s">Import</span></button>
           <button class="btn primary" onClick={() => go('/rezept/neu')}><Icon name="plus" size={18} /> Neu</button>
         </div>
       </header>
@@ -62,17 +66,26 @@ export function RecipesPage() {
   );
 }
 
+const greeting = () => { const h = new Date().getHours(); return h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : 'Guten Abend'; };
+
 function RecipeCard({ r }: { r: RecipeSummary }) {
+  const badges = badgesFor(r);
   return (
     <a class="card recipe-card" href={`#/rezept/${r.id}`}>
-      <Thumb src={img(r.image)} title={r.title} tags={r.tags} />
+      <div class="thumb-wrap">
+        <Thumb src={img(r.image)} title={r.title} tags={r.tags} />
+        {badges.length > 0 && <div class="badges">{badges.map((b) => <span class={`badge ${b.tone}`}>{b.label}</span>)}</div>}
+      </div>
       <div class="card-body">
         <h3>{r.title}</h3>
-        <div class="meta">
-          {r.totalMin ? <span><Icon name="clock" size={14} /> {minutes(r.totalMin)}</span> : null}
-          {r.kcal ? <span><Icon name="flame" size={14} /> {r.kcal} kcal</span> : null}
+        {r.subtitle && <p class="subtitle">{r.subtitle}</p>}
+        <div class="card-foot">
+          <div class="meta">
+            {r.totalMin ? <span><Icon name="clock" size={14} /> {minutes(r.totalMin)}</span> : null}
+            {r.kcal ? <span><Icon name="flame" size={14} /> {r.kcal} kcal</span> : null}
+          </div>
+          <RatingDots ratings={r.ratings} />
         </div>
-        <RatingDots ratings={r.ratings} />
         <CardWarn r={r} />
       </div>
     </a>
@@ -176,7 +189,11 @@ export function RecipePage({ id }: { id: number }) {
   const [got, setGot] = useState<Set<number>>(new Set()); // Zutaten, die beim Kochen schon bereitliegen
   const [awake, setAwake] = useState(false);
   const [why, setWhy] = useState<number | null>(null); // Person, die gerade 🙅 gewählt hat: was mag sie daran nicht?
-  useEffect(() => { api<Recipe>('GET', `/api/recipes/${id}`).then((x) => { setR(x); setServings((s) => s || x.servings); }).catch(fail); }, [id, refresh.value]);
+  const [needs, setNeeds] = useState<PersonNeeds[]>([]);
+  const [estimating, setEstimating] = useState(false);
+  const loadR = () => api<Recipe>('GET', `/api/recipes/${id}`).then((x) => { setR(x); setServings((s) => s || x.servings); }).catch(fail);
+  useEffect(() => { loadR(); }, [id, refresh.value]);
+  useEffect(() => { api<PersonNeeds[]>('GET', `/api/needs?from=${today()}&to=${today()}`).then(setNeeds).catch(() => {}); }, [refresh.value]);
   // Beim Kochen: Bildschirm bleibt an, solange das Rezept offen ist
   useEffect(() => {
     if (!awake) return;
@@ -189,6 +206,31 @@ export function RecipePage({ id }: { id: number }) {
   }, [awake]);
   if (!r) return <div class="page"><p class="muted pad">Lädt …</p></div>;
   const scale = servings / r.servings;
+  // Wie viel isst heute Abend wer? (aus Bedarf und Sport, wenn bekannt)
+  const auto = ai.value?.autoPortions ?? true;
+  const eaters = persons.value.filter((p) => p.active);
+  const shares = eaters.map((p) => {
+    const n = needs.find((x) => x.personId === p.id)?.days[today()] ?? null;
+    return { p, n, f: auto ? portionFor(n, 'abend', r.kcal, p.portion) : p.portion };
+  });
+  const forUs = shares.reduce((s, x) => s + x.f, 0);
+  const smart = auto && shares.some((x) => x.n);
+  const mainIng = r.ingredients.map((i, n) => ({ i, n })).filter(({ i }) => !pantryKeys.value.has(nameKey(i.name)));
+  const pantryIng = r.ingredients.map((i, n) => ({ i, n })).filter(({ i }) => pantryKeys.value.has(nameKey(i.name)));
+  async function estimate() {
+    setEstimating(true);
+    try {
+      await waitJob(await api<Job>('POST', '/api/ai/nutrition', { ids: [id] }));
+      await loadR(); loadRecipes().catch(() => {}); loadAi();
+      say('Nährwerte geschätzt');
+    } catch (e) { fail(e); } finally { setEstimating(false); }
+  }
+  const ingRow = ({ i, n }: { i: Recipe['ingredients'][number]; n: number }) => (
+    <li class={got.has(n) ? 'done' : ''} onClick={() => { const x = new Set(got); x.has(n) ? x.delete(n) : x.add(n); setGot(x); }}>
+      <span class="amt">{i.amount !== null ? `${fmtAmount(i.amount * scale, i.unit)} ${i.unit ? unitLabel(i.unit, i.amount * scale) : ''}` : ''}</span>
+      <span>{i.name}{i.note ? <span class="muted"> ({i.note})</span> : null}{whoFor(i.name) && <span class="ing-who"> {whoFor(i.name)}</span>}</span>
+    </li>
+  );
   const names = r.ingredients.map((i) => i.name);
   const cs = conflicts(names, r.title, persons.value.filter((p) => p.active).map((p) => p.id));
   // Pro Zutat: wer verträgt/mag sie nicht → kleiner Hinweis hinter der Zutat
@@ -220,16 +262,58 @@ export function RecipePage({ id }: { id: number }) {
           <button class="icon-btn" onClick={remove} aria-label="Löschen"><Icon name="trash" /></button>
         </div>
       </header>
-      {r.image && <img class="hero" src={img(r.image)} alt="" />}
-      <h1 class="recipe-title">{r.title}</h1>
-      <div class="meta big">
-        {r.totalMin ? <span><Icon name="clock" size={16} /> {minutes(r.totalMin)}{r.prepMin ? ` (${r.prepMin} Min. Arbeit)` : ''}</span> : null}
-        {r.kcal ? <span><Icon name="flame" size={16} /> {r.kcal} kcal pro Portion</span> : null}
-        {r.lastCooked && <span>{ago(r.lastCooked)}</span>}
+      <div class="thumb-wrap hero-wrap">
+        {r.image ? <img class="hero" src={img(r.image)} alt="" /> : <Thumb class="hero ph-hero" title={r.title} tags={r.tags} />}
+        {badgesFor(r).length > 0 && <div class="badges">{badgesFor(r).map((b) => <span class={`badge ${b.tone}`}>{b.label}</span>)}</div>}
       </div>
-      {r.tags.length > 0 && <div class="chips">{r.tags.map((t) => <span class="chip tag static">#{t}</span>)}</div>}
-      {r.description && <p class="desc">{r.description}</p>}
+      <div class="recipe-head">
+        <h1 class="recipe-title">{r.title}</h1>
+        {r.subtitle && <p class="subtitle big">{r.subtitle}</p>}
+      </div>
+      <div class="info-tiles">
+        {r.totalMin ? <div class="info-tile"><Icon name="clock" size={20} /><b>{minutes(r.totalMin)}</b><span>Gesamtzeit</span></div> : null}
+        {r.prepMin ? <div class="info-tile"><Icon name="edit" size={20} /><b>{minutes(r.prepMin)}</b><span>Arbeitszeit</span></div> : null}
+        {r.kcal ? <div class="info-tile"><Icon name="flame" size={20} /><b>{r.kcal} kcal</b><span>pro Portion</span></div> : null}
+        <div class="info-tile"><Icon name="users" size={20} /><b>{String(r.servings).replace('.', ',')}</b><span>{r.servings === 1 ? 'Portion' : 'Portionen'}</span></div>
+      </div>
+      {r.tags.length > 0 && <div class="chips">{r.tags.map((t) => <span class="chip tag static">#{t}</span>)}{r.lastCooked && <span class="chip static muted">{ago(r.lastCooked)}</span>}</div>}
+      {r.description && r.description !== r.subtitle && <p class="desc">{r.description}</p>}
       <button class="btn primary big" onClick={() => setPlanOpen(true)}><Icon name="calendar" size={18} /> In den Wochenplan</button>
+
+      {eaters.length > 0 && (
+        <section class="section portion-box">
+          <div class="section-head">
+            <h2>{smart ? 'So viel für jeden' : 'Für euch'}</h2>
+            {Math.abs(forUs - servings) > 0.01 && <button class="btn small" onClick={() => setServings(forUs)}>Zutaten für {portionStr(forUs)} {forUs === 1 ? 'Portion' : 'Portionen'}</button>}
+          </div>
+          <div class="portion-list">
+            {shares.map(({ p, n, f }) => (
+              <div class="portion-row" title={n?.why}>
+                <Avatar p={p} size={28} />
+                <span class="grow"><b>{p.name}</b>{n && <span class="muted small"> · Bedarf heute {kcalStr(n.kcal)}{n.sport ? ` (+${n.sport} Training)` : ''}</span>}</span>
+                <span class="portion-val">{portionStr(f)}<small>{f === 1 ? ' Portion' : ' Port.'}</small></span>
+              </div>
+            ))}
+          </div>
+          <p class="muted small">{smart ? 'Als Abendessen gerechnet: etwa ein Drittel vom Tagesbedarf, mit dem Training aus Sport. Ändern unter Mehr → Haushalt.' : 'Feste Portionsgrößen. Mit Körperdaten oder Sport-Verbindung (Mehr → Haushalt) rechnet die App den Bedarf selbst aus.'}</p>
+        </section>
+      )}
+
+      <section class="section nutri-box">
+        <div class="section-head">
+          <h2>Nährwerte <span class="muted small">pro Portion</span></h2>
+          {ai.value?.ready && <button class="btn small ghost" onClick={estimate} disabled={estimating}><Icon name="sparkle" size={16} /> {estimating ? 'Claude rechnet …' : r.nutrition ? 'Neu schätzen' : 'Mit Claude schätzen'}</button>}
+        </div>
+        {r.nutrition || r.kcal ? (
+          <div class="nutri">
+            <div><b>{r.kcal ?? r.nutrition?.kcal}</b><span>kcal</span></div>
+            <div><b>{r.nutrition?.protein ?? '–'}<small> g</small></b><span>Eiweiß</span></div>
+            <div><b>{r.nutrition?.carbs ?? '–'}<small> g</small></b><span>Kohlenhydrate</span></div>
+            <div><b>{r.nutrition?.fat ?? '–'}<small> g</small></b><span>Fett</span></div>
+          </div>
+        ) : <p class="muted small">{ai.value?.ready ? 'Noch keine Nährwerte. Claude kann sie aus den Zutaten schätzen.' : 'Noch keine Nährwerte. Trag die kcal beim Bearbeiten ein, oder richte Claude ein (Mehr → Claude).'}</p>}
+        {(r.nutrition || r.kcal) && <p class="muted small">{r.kcalSource === 'claude' ? 'Von Claude aus den Zutaten geschätzt.' : r.kcalSource === 'rezept' ? 'kcal laut Rezept' + (r.nutrition ? ', der Rest von Claude geschätzt.' : '.') : r.kcalSource === 'hand' ? 'kcal von Hand eingetragen' + (r.nutrition ? ', der Rest von Claude geschätzt.' : '.') : ''}</p>}
+      </section>
 
       {cs.length > 0 && (
         <div class="fit-box" role="note">
@@ -255,14 +339,11 @@ export function RecipePage({ id }: { id: number }) {
       <div class="recipe-cols">
       <section class="section">
         <div class="section-head"><h2>Zutaten</h2><Stepper value={servings} onChange={setServings} min={1} max={30} label={servings === 1 ? 'Portion' : 'Portionen'} /></div>
-        <ul class="ingredients">
-          {r.ingredients.map((i, n) => (
-            <li class={got.has(n) ? 'done' : ''} onClick={() => { const x = new Set(got); x.has(n) ? x.delete(n) : x.add(n); setGot(x); }}>
-              <span class="amt">{i.amount !== null ? `${fmtAmount(i.amount * scale, i.unit)} ${i.unit ? unitLabel(i.unit, i.amount * scale) : ''}` : ''}</span>
-              <span>{i.name}{i.note ? <span class="muted"> ({i.note})</span> : null}{whoFor(i.name) && <span class="ing-who"> {whoFor(i.name)}</span>}</span>
-            </li>
-          ))}
-        </ul>
+        <ul class="ingredients">{mainIng.map(ingRow)}</ul>
+        {pantryIng.length > 0 && <>
+          <h3 class="sub-head">Aus deinem Vorrat</h3>
+          <ul class="ingredients pantry">{pantryIng.map(ingRow)}</ul>
+        </>}
       </section>
 
       {r.steps.length > 0 && (

@@ -102,6 +102,33 @@ CREATE TABLE IF NOT EXISTS category_overrides (
 );
 `);
 
+// Spätere Ergänzungen (bestehende Datenbanken bekommen die Spalten nachgerüstet)
+const addColumn = (table: string, col: string, def: string) => {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+};
+addColumn('persons', 'activity', 'TEXT');            // wenig | mittel | viel (ohne Sport-Verbindung)
+addColumn('persons', 'goal', 'TEXT');                // abnehmen | halten | zunehmen
+addColumn('persons', 'sport_url', 'TEXT');           // Adresse des Sport-Servers
+addColumn('persons', 'sport_key', 'TEXT');           // Schlüssel aus Sport (geht nie an die Apps zurück)
+addColumn('persons', 'sport_profile', 'TEXT');       // JSON: Körperdaten und Ziel aus Sport
+addColumn('persons', 'sport_synced_at', 'INTEGER');
+addColumn('persons', 'sport_error', 'TEXT');
+addColumn('recipes', 'nutrition', 'TEXT');           // JSON pro Portion {kcal, protein, carbs, fat, fiber}
+addColumn('recipes', 'kcal_source', 'TEXT');         // rezept | hand | claude
+db.exec(`
+CREATE TABLE IF NOT EXISTS sport_days (
+  person_id    INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+  date         TEXT NOT NULL,
+  burned       REAL NOT NULL DEFAULT 0,             -- Trainings-kcal (über dem Ruheumsatz), erledigt
+  planned      REAL NOT NULL DEFAULT 0,             -- geplante, noch nicht erledigte Trainings
+  activities   TEXT NOT NULL DEFAULT '[]',
+  planned_list TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (person_id, date)
+);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`);
+
 if ((db.prepare('SELECT COUNT(*) n FROM pantry').get() as { n: number }).n === 0) {
   const ins = db.prepare('INSERT OR IGNORE INTO pantry(key, name) VALUES (?, ?)');
   for (const [k, n] of [['salz', 'Salz'], ['pfeffer', 'Pfeffer'], ['salz und pfeffer', 'Salz und Pfeffer'], ['wasser', 'Wasser'], ['zucker', 'Zucker'], ['öl', 'Öl'], ['olivenöl', 'Olivenöl'], ['rapsöl', 'Rapsöl'], ['sonnenblumenöl', 'Sonnenblumenöl']])

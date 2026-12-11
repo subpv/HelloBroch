@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { Ingredient } from './shared/units';
+import type { Need, SportActivity, SportProfile } from './shared/needs';
 
 export interface Session { serverUrl: string; token: string }
 
@@ -33,7 +34,7 @@ export const img = (p: string | null | undefined) => (p ? (p.startsWith('http') 
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
 // Antworten dieser Adressen werden gespeichert, damit Rezepte, Plan und Einkaufsliste auch ohne Netz da sind.
-const CACHE = /^\/api\/(recipes|meals|shopping|persons|pantry|me)/;
+const CACHE = /^\/api\/(recipes|meals|shopping|persons|pantry|me|needs)/;
 // Diese Änderungen werden ohne Netz vorgemerkt und später gesendet (Abhaken im Supermarkt).
 const QUEUE = /^\/api\/shopping\/(check|extras\/\d+)$/;
 const QKEY = 'hb.queue';
@@ -93,12 +94,16 @@ export interface Me { id: number; username: string; isAdmin: boolean; personId: 
 export interface Person {
   id: number; name: string; userId: number | null; username: string | null; color: string; portion: number; active: boolean;
   allergies: string; dislikes: string; diet: string; birthYear: number | null; sex: string | null; weightKg: number | null; heightCm: number | null;
+  activity: 'wenig' | 'mittel' | 'viel' | null; goal: 'abnehmen' | 'halten' | 'zunehmen' | null;
+  sport: { url: string; syncedAt: number | null; error: string | null; profile: SportProfile | null } | null;
 }
 export interface Rating { personId: number; value: number; comment: string }
 export interface RecipeSummary {
   id: number; title: string; servings: number; totalMin: number | null; kcal: number | null; tags: string[]; image: string | null;
   ratings: Rating[]; lastCooked: string | null; ing: string[];
+  nutrition: Nutrition | null; kcalSource: 'rezept' | 'hand' | 'claude' | null; subtitle: string;
 }
+export interface Nutrition { kcal: number; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null }
 export interface Recipe extends RecipeSummary {
   description: string; prepMin: number | null; ingredients: Ingredient[]; steps: string[]; sourceUrl: string | null;
 }
@@ -110,6 +115,28 @@ export type Slot = 'frueh' | 'mittag' | 'abend';
 export interface Meal {
   id: number; date: string; slot: Slot; recipeId: number | null; title: string; freeTitle: string; image: string | null;
   eaters: number[]; guests: number; servings: number | null; note: string; recipeServings: number | null;
+  kcal: number | null; portions: Record<string, number>;
+}
+export interface AiStatus {
+  mode: 'claude' | 'mock' | 'off'; ready: boolean; model: string; lastError: string | null; limitedUntil: string | null;
+  autoPortions: boolean; missingNutrition: number; jobs: { id: string; kind: string }[];
+}
+export interface Job<T = unknown> { id: string; kind: string; status: 'running' | 'done' | 'error'; result: T | null; error: string | null }
+export interface Suggestion { date: string; slot: Slot; recipeId: number; title: string; reason: string; portions: Record<string, number>; kcal: number | null }
+export type NeedDay = (Need & { activities: SportActivity[]; planned: SportActivity[] }) | null;
+export interface PersonNeeds { personId: number; days: Record<string, NeedDay> }
+
+/** Auf eine Claude-Aufgabe im Hintergrund warten (fragt alle 2 Sekunden nach) */
+export async function waitJob<T>(job: Job<T>, onTick?: (sec: number) => void): Promise<T> {
+  const t0 = Date.now();
+  let j = job;
+  while (j.status === 'running') {
+    await new Promise((r) => setTimeout(r, 2000));
+    onTick?.(Math.round((Date.now() - t0) / 1000));
+    j = await api<Job<T>>('GET', `/api/ai/jobs/${j.id}`);
+  }
+  if (j.status === 'error') throw new Error(j.error ?? 'Claude hat nicht geantwortet.');
+  return j.result as T;
 }
 export interface ShopLine { key: string; name: string; amount: string; sources: string[]; category: string; checked: boolean; pantry: boolean }
 export interface ShopList { from: string; to: string; meals: number; lines: ShopLine[]; extras: { id: number; name: string; checked: boolean }[] }

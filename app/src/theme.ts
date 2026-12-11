@@ -12,13 +12,13 @@ export function applyTheme() {
   const root = document.documentElement;
   if (theme.value === 'auto') delete root.dataset.theme; else root.dataset.theme = theme.value;
   const dark = isDark();
-  const bg = dark ? '#0d1016' : '#f7f8fa';
+  const bg = dark ? '#0e1311' : '#f5f6f1';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
   // Android: Status- und Navigationsleiste passend färben (siehe ThemePlugin.java)
   if (isAndroid()) {
     import('@capacitor/core').then(({ registerPlugin }) => {
       const T = registerPlugin<{ setBars(o: { dark: boolean; bg: string; nav: string }): Promise<void> }>('Theme');
-      T.setBars({ dark, bg, nav: dark ? '#0d1016' : '#ffffff' }).catch(() => { /* ältere App ohne Plugin */ });
+      T.setBars({ dark, bg, nav: dark ? '#0e1311' : '#ffffff' }).catch(() => { /* ältere App ohne Plugin */ });
     });
   }
 }

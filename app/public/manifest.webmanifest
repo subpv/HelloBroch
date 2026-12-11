@@ -1,2 +1,2 @@
-{ "name": "HelloBroch", "short_name": "HelloBroch", "start_url": "/", "display": "standalone", "background_color": "#0d1016", "theme_color": "#0d1016",
+{ "name": "HelloBroch", "short_name": "HelloBroch", "start_url": "/", "display": "standalone", "background_color": "#0e1311", "theme_color": "#0e1311",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

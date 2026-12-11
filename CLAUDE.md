@@ -12,6 +12,10 @@ Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des
   (längstes Stichwort gewinnt). Beide werden vom Server mitgebündelt. Tests: `server/test/*.test.ts`.
 - `app/src/` – Preact + Signals. `App.tsx` (Login/Erst-Einrichtung, Navigation über `#/…`), `pages/recipes.tsx`, `pages/week.tsx`,
   `pages/shopping.tsx`, `pages/more.tsx`, `api.ts` (Token, Offline-Cache für GET, Warteschlange fürs Abhaken), `update.ts`.
+- Claude & Sport: `server/src/claude.ts` (Claude-Code-CLI mit Abo-Token wie in Sport, Warteschlange, Hintergrund-Jobs),
+  `ai.ts` (Nährwerte schätzen, Wochenvorschlag, Bedarfstabelle), `sport.ts` (Abruf der Sport-Schnittstelle,
+  `docs/SPORT-SCHNITTSTELLE.md`), `app/src/shared/needs.ts` (Bedarf + Portionen, Server und App). Lokal testen mit
+  `HB_CLAUDE=mock`; der Prompt fürs Sport-Gegenstück steht in `docs/SPORT-PROMPT.md`.
 - Datenmodell: ein Server = ein Haushalt. `users` (Login) ↔ `persons` (essen mit, `portion`, `active`, Allergien). `meals.eaters` =
   JSON-Liste von Personen-IDs + `guests`; Portionen = Summe der Portionsgrößen + Gäste. Einkaufs-Häkchen pro Wochenbereich (`shop_checks`).
 - Android: `app/android` (Capacitor 7), `InstallerPlugin.java` lädt die APK vom eigenen Server und startet die Installation.
@@ -22,7 +26,7 @@ Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des
 ## Prüfen
 - `cd server && npm test && npx tsc --noEmit && npm run build`
 - `cd app && npx tsc --noEmit && npx vite build`
-- Oberfläche testen: Server mit `HB_DATA_DIR=<tmp> HB_WEB_DIR=../app/dist PORT=8099 node dist/server.mjs` starten, mit Playwright
+- Oberfläche testen: Server mit `HB_CLAUDE=mock HB_DATA_DIR=<tmp> HB_WEB_DIR=../app/dist PORT=8099 node dist/server.mjs` starten, mit Playwright
   klicken (Handy 390×844, Desktop 1280×800). Beim ersten Öffnen legt man das Admin-Konto an; „Beispiele laden“ füllt Rezepte.
 
 ## Release

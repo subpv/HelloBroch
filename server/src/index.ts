@@ -8,6 +8,9 @@ import { importRecipe, downloadImage, imageExt, ImportError } from './importer.t
 import { EXAMPLES } from './examples.ts';
 import { parseIngredient, mergeIngredients, nameKey, type Ingredient } from '../../app/src/shared/units.ts';
 import { guessCategory, CATEGORIES } from '../../app/src/shared/categories.ts';
+import { claudeStatus, getJob, runningJobs, startJob, MODE } from './claude.ts';
+import { autoPortions, estimateNutrition, needsBetween, portionOf, setSetting, suggestWeek, type NeedsTable } from './ai.ts';
+import { cleanSportUrl, syncAll, syncSport, todayYmd } from './sport.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const WEB_DIR = path.resolve(process.env.HB_WEB_DIR ?? '../app/dist');
@@ -115,6 +118,9 @@ for (const pair of (process.env.HB_USERS ?? '').split(';').filter(Boolean)) {
 const personOut = (p: any) => ({
   id: p.id, name: p.name, userId: p.user_id, username: p.username ?? null, color: p.color, portion: p.portion, active: !!p.active,
   allergies: p.allergies, dislikes: p.dislikes, diet: p.diet, birthYear: p.birth_year, sex: p.sex, weightKg: p.weight_kg, heightCm: p.height_cm,
+  activity: p.activity ?? null, goal: p.goal ?? null,
+  // Der Sport-Schlüssel bleibt auf dem Server; die Apps sehen nur, ob und womit verbunden ist
+  sport: p.sport_key ? { url: p.sport_url, syncedAt: p.sport_synced_at, error: p.sport_error, profile: parseJson(p.sport_profile ?? 'null', null) } : null,
 });
 const persons = () => all('SELECT p.*, u.username FROM persons p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.user_id IS NULL, p.id').map(personOut);
 
@@ -122,11 +128,15 @@ function savePerson(id: number | null, b: any) {
   const name = str(b.name, 40);
   if (!name) throw bad('Bitte einen Namen eingeben.');
   const portion = Math.min(3, Math.max(0.25, Number(b.portion) || 1));
+  const year = new Date().getFullYear();
+  const birthYear = numOrNull(b.birthYear), weight = numOrNull(b.weightKg), height = numOrNull(b.heightCm);
   const vals = [name, /^#[0-9a-f]{6}$/i.test(b.color ?? '') ? b.color : freeColor(), portion, b.active === false ? 0 : 1, str(b.allergies, 300), str(b.dislikes, 300), str(b.diet, 60),
-    numOrNull(b.birthYear), str(b.sex, 10) || null, numOrNull(b.weightKg), numOrNull(b.heightCm)];
-  if (id === null) return Number(run(`INSERT INTO persons(name, color, portion, active, allergies, dislikes, diet, birth_year, sex, weight_kg, height_cm, created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, ...vals, Date.now()).lastInsertRowid);
-  run(`UPDATE persons SET name=?, color=?, portion=?, active=?, allergies=?, dislikes=?, diet=?, birth_year=?, sex=?, weight_kg=?, height_cm=? WHERE id=?`, ...vals, id);
+    birthYear && birthYear > year - 110 && birthYear <= year ? Math.round(birthYear) : null, ['m', 'w', 'd'].includes(b.sex) ? b.sex : null,
+    weight && weight >= 3 && weight <= 300 ? weight : null, height && height >= 40 && height <= 250 ? height : null,
+    ['wenig', 'mittel', 'viel'].includes(b.activity) ? b.activity : null, ['abnehmen', 'halten', 'zunehmen'].includes(b.goal) ? b.goal : null];
+  if (id === null) return Number(run(`INSERT INTO persons(name, color, portion, active, allergies, dislikes, diet, birth_year, sex, weight_kg, height_cm, activity, goal, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, ...vals, Date.now()).lastInsertRowid);
+  run(`UPDATE persons SET name=?, color=?, portion=?, active=?, allergies=?, dislikes=?, diet=?, birth_year=?, sex=?, weight_kg=?, height_cm=?, activity=?, goal=? WHERE id=?`, ...vals, id);
   return id;
 }
 
@@ -144,9 +154,17 @@ function ratingsFor(ids: number[]) {
   return map;
 }
 
+/** Untertitel wie bei Kochboxen („mit Ofengemüse und Kräuterdip“): der erste Satz der Beschreibung, kurz */
+function subtitleOf(d: string) {
+  const first = d.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/)[0] ?? '';
+  return first.length > 90 ? first.slice(0, 88).replace(/\s\S*$/, '') + ' …' : first;
+}
+
 function recipeSummary(r: any, ratings: Map<number, any[]>, lastCooked: Map<number, string>) {
   return {
     id: r.id, title: r.title, servings: r.servings, totalMin: r.total_min, kcal: r.kcal, tags: parseJson<string[]>(r.tags, []),
+    nutrition: parseJson(r.nutrition ?? 'null', null), kcalSource: r.kcal_source ?? null,
+    subtitle: subtitleOf(r.description ?? ''),
     image: imageUrl(r.image), ratings: ratings.get(r.id) ?? [], lastCooked: lastCooked.get(r.id) ?? null, updatedAt: r.updated_at,
     ing: parseJson<Ingredient[]>(r.ingredients ?? '[]', []).map((i) => i.name.toLowerCase()), // für Allergie-Hinweise
   };
@@ -186,12 +204,22 @@ async function saveRecipe(id: number | null, b: any, user: User) {
   const vals = [title, str(b.description, 2000), servings, numOrNull(b.prepMin), numOrNull(b.totalMin), numOrNull(b.kcal), JSON.stringify(tags),
     JSON.stringify(cleanIngredients(b.ingredients)), JSON.stringify(steps), str(b.sourceUrl, 500) || null];
   const now = Date.now();
+  const before = id === null ? null : get<{ ingredients: string; kcal: number | null; kcal_source: string | null; servings: number }>('SELECT ingredients, kcal, kcal_source, servings FROM recipes WHERE id = ?', id);
   if (id === null) {
     id = Number(run(`INSERT INTO recipes(title, description, servings, prep_min, total_min, kcal, tags, ingredients, steps, source_url, created_by, created_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, ...vals, user.id, now, now).lastInsertRowid);
   } else {
     if (!get('SELECT id FROM recipes WHERE id = ?', id)) throw new HttpError(404, 'Rezept nicht gefunden');
     run(`UPDATE recipes SET title=?, description=?, servings=?, prep_min=?, total_min=?, kcal=?, tags=?, ingredients=?, steps=?, source_url=?, updated_at=? WHERE id=?`, ...vals, now, id);
+  }
+  // Woher die kcal kommen: von Hand geändert, aus der Rezeptseite, oder (leer) später von Claude geschätzt
+  const kcal = numOrNull(b.kcal);
+  const changedIng = !before || before.ingredients !== vals[7] || before.servings !== servings;
+  if (kcal !== null && kcal !== before?.kcal) run('UPDATE recipes SET kcal_source = ? WHERE id = ?', before ? 'hand' : b.sourceUrl ? 'rezept' : 'hand', id);
+  if (changedIng) {
+    run('UPDATE recipes SET nutrition = NULL WHERE id = ?', id);
+    if (before?.kcal_source === 'claude' && kcal === before.kcal) run('UPDATE recipes SET kcal = NULL, kcal_source = NULL WHERE id = ?', id);
+    scheduleNutrition();
   }
   if (typeof b.imageUrl === 'string' && /^https?:\/\//.test(b.imageUrl)) {
     const f = await saveImageFromUrl(b.imageUrl);
@@ -210,16 +238,20 @@ function loadExamples(user: User) {
       JSON.stringify(e.ingredients.map(parseIngredient)), JSON.stringify(e.steps), user.id, now, now);
     added++;
   }
+  if (added) scheduleNutrition();
   return added;
 }
 
 // ---------- Wochenplan ----------
 const SLOTS = ['frueh', 'mittag', 'abend'];
-function mealOut(m: any) {
+function mealOut(m: any, t?: NeedsTable) {
+  const eaters = parseJson<number[]>(m.eaters, []);
+  // Wie viel isst wer? (automatisch aus dem Bedarf, mit Sport-Daten; sonst feste Portionsgröße)
+  const portions = t ? Object.fromEntries(eaters.map((id) => [id, portionOf(t, id, m.date, m.slot, m.recipe_kcal ?? null)])) : {};
   return { id: m.id, date: m.date, slot: m.slot, recipeId: m.recipe_id, title: m.recipe_title ?? m.title, freeTitle: m.title, image: imageUrl(m.image ?? null),
-    eaters: parseJson<number[]>(m.eaters, []), guests: m.guests, servings: m.servings, note: m.note, recipeServings: m.recipe_servings ?? null };
+    eaters, guests: m.guests, servings: m.servings, note: m.note, recipeServings: m.recipe_servings ?? null, kcal: m.recipe_kcal ?? null, portions };
 }
-const mealsBetween = (from: string, to: string) => all(`SELECT m.*, r.title recipe_title, r.image, r.servings recipe_servings FROM meals m
+const mealsBetween = (from: string, to: string) => all(`SELECT m.*, r.title recipe_title, r.image, r.servings recipe_servings, r.kcal recipe_kcal FROM meals m
   LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.date BETWEEN ? AND ? ORDER BY m.date, CASE m.slot WHEN 'frueh' THEN 0 WHEN 'mittag' THEN 1 ELSE 2 END, m.id`, from, to);
 
 function saveMeal(id: number | null, b: any) {
@@ -240,22 +272,22 @@ function saveMeal(id: number | null, b: any) {
   return id;
 }
 
-/** Portionen einer Mahlzeit: feste Zahl, sonst Summe der Portionsgrößen der Mitesser + Gäste */
-function mealServings(m: any, portions: Map<number, number>) {
+/** Portionen einer Mahlzeit: feste Zahl, sonst Summe der Portionen der Mitesser (nach Bedarf) + Gäste */
+function mealServings(m: any, t: NeedsTable) {
   if (m.servings) return m.servings;
-  return parseJson<number[]>(m.eaters, []).reduce((s, id) => s + (portions.get(id) ?? 1), 0) + m.guests;
+  return parseJson<number[]>(m.eaters, []).reduce((s, id) => s + portionOf(t, id, m.date, m.slot, m.recipe_kcal ?? null), 0) + m.guests;
 }
 
 // ---------- Einkaufsliste ----------
 function shoppingList(from: string, to: string) {
-  const portions = new Map(all<{ id: number; portion: number }>('SELECT id, portion FROM persons').map((p) => [p.id, p.portion]));
+  const t = needsBetween(from, to);
   const items: { ing: Ingredient; scale: number; source: string }[] = [];
   const meals = mealsBetween(from, to).filter((m) => m.recipe_id);
   const recipeCache = new Map<number, any>();
   for (const m of meals) {
     const r = recipeCache.get(m.recipe_id) ?? get('SELECT id, title, servings, ingredients FROM recipes WHERE id = ?', m.recipe_id);
     recipeCache.set(m.recipe_id, r);
-    const scale = mealServings(m, portions) / (r.servings || 4);
+    const scale = mealServings(m, t) / (r.servings || 4);
     if (scale <= 0) continue;
     for (const ing of parseJson<Ingredient[]>(r.ingredients, [])) items.push({ ing, scale, source: r.title });
   }
@@ -368,7 +400,7 @@ route('DELETE', '/api/persons/:id', ({ user, params }) => {
 
 route('GET', '/api/recipes', ({ user }) => {
   user();
-  const rows = all('SELECT id, title, servings, total_min, kcal, tags, image, ingredients, updated_at FROM recipes ORDER BY title COLLATE NOCASE');
+  const rows = all('SELECT id, title, description, servings, total_min, kcal, tags, image, ingredients, nutrition, kcal_source, updated_at FROM recipes ORDER BY title COLLATE NOCASE');
   const lastCooked = new Map(all<{ recipe_id: number; d: string }>(`SELECT recipe_id, MAX(date) d FROM meals WHERE recipe_id IS NOT NULL AND date <= date('now','localtime') GROUP BY recipe_id`).map((r) => [r.recipe_id, r.d]));
   const ratings = ratingsFor(rows.map((r) => r.id));
   return rows.map((r) => recipeSummary(r, ratings, lastCooked));
@@ -442,20 +474,22 @@ route('GET', '/api/meals', ({ user, url }) => {
   user();
   const from = url.searchParams.get('from'), to = url.searchParams.get('to');
   if (!isDate(from) || !isDate(to)) throw bad('from/to fehlen');
-  return mealsBetween(from, to).map(mealOut);
+  const t = needsBetween(from, to);
+  return mealsBetween(from, to).map((m) => mealOut(m, t));
 });
 route('POST', '/api/meals', async ({ req, user }) => {
   user();
   const id = saveMeal(null, await readJson(req));
-  return mealOut(mealsBetween('0000-00-00', '9999-99-99').find((m) => m.id === id));
+  const m = get('SELECT m.*, r.title recipe_title, r.image, r.servings recipe_servings, r.kcal recipe_kcal FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.id = ?', id);
+  return mealOut(m, needsBetween(m.date, m.date));
 });
 route('PUT', '/api/meals/:id', async ({ req, user, params }) => {
   user();
   const id = Number(params[0]);
   if (!get('SELECT id FROM meals WHERE id = ?', id)) throw new HttpError(404, 'Mahlzeit nicht gefunden');
   saveMeal(id, await readJson(req));
-  const m = get('SELECT m.*, r.title recipe_title, r.image, r.servings recipe_servings FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.id = ?', id);
-  return mealOut(m);
+  const m = get('SELECT m.*, r.title recipe_title, r.image, r.servings recipe_servings, r.kcal recipe_kcal FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.id = ?', id);
+  return mealOut(m, needsBetween(m.date, m.date));
 });
 route('DELETE', '/api/meals/:id', ({ user, params }) => { user(); run('DELETE FROM meals WHERE id = ?', Number(params[0])); return { ok: true }; });
 
@@ -505,6 +539,93 @@ route('POST', '/api/pantry', async ({ req, user }) => {
   return { key, name };
 });
 route('DELETE', '/api/pantry/:key', ({ user, params }) => { user(); run('DELETE FROM pantry WHERE key = ?', decodeURIComponent(params[0])); return { ok: true }; });
+
+// ---------- Claude, Bedarf, Sport ----------
+let nutriTimer: ReturnType<typeof setTimeout> | undefined;
+/** Neue oder geänderte Rezepte bekommen ihre Nährwerte kurz darauf im Hintergrund (wenn Claude eingerichtet ist) */
+function scheduleNutrition() {
+  if (MODE === 'off') return;
+  clearTimeout(nutriTimer);
+  nutriTimer = setTimeout(() => startJob('nutrition', () => estimateNutrition()), 4000);
+}
+
+route('GET', '/api/ai/status', ({ user }) => {
+  user();
+  const missing = get<{ n: number }>("SELECT COUNT(*) n FROM recipes WHERE nutrition IS NULL AND ingredients != '[]'")!.n;
+  return { ...claudeStatus(), autoPortions: autoPortions(), missingNutrition: missing, jobs: runningJobs() };
+});
+route('PUT', '/api/settings', async ({ req, user }) => {
+  user();
+  const b = await readJson(req);
+  if (typeof b.autoPortions === 'boolean') setSetting('auto_portions', b.autoPortions ? '1' : '0');
+  return { autoPortions: autoPortions() };
+});
+route('POST', '/api/ai/nutrition', async ({ req, user }) => {
+  user();
+  const b = await readJson(req);
+  const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isFinite).slice(0, 40) : undefined;
+  if (ids) run(`UPDATE recipes SET nutrition = NULL WHERE id IN (${ids.map(() => '?').join(',') || 'NULL'})`, ...ids);
+  return startJob(ids ? `nutrition:${ids.join(',')}` : 'nutrition', () => estimateNutrition(ids));
+});
+route('POST', '/api/ai/week', async ({ req, user }) => {
+  user();
+  const b = await readJson(req);
+  if (!isDate(b.from) || !isDate(b.to) || b.to < b.from) throw bad('from/to fehlen');
+  const slots = (Array.isArray(b.slots) ? b.slots : ['abend']).filter((s: unknown) => SLOTS.includes(s as string));
+  if (!slots.length) throw bad('Bitte mindestens eine Mahlzeit wählen.');
+  await syncAll(30).catch(() => {}); // frische Trainingsdaten aus Sport
+  return startJob(`week:${b.from}`, () => suggestWeek({ from: b.from, to: b.to, slots, wish: str(b.wish, 300), replace: !!b.replace }));
+});
+route('GET', '/api/ai/jobs/:id', ({ user, params }) => {
+  user();
+  const j = getJob(params[0]);
+  if (!j) throw new HttpError(404, 'Diese Aufgabe gibt es nicht mehr. Bitte nochmal starten.');
+  return { id: j.id, kind: j.kind, status: j.status, result: j.result ?? null, error: j.error ?? null };
+});
+
+/** Bedarf pro Person und Tag, mit Training aus Sport */
+route('GET', '/api/needs', ({ user, url }) => {
+  user();
+  const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+  if (!isDate(from) || !isDate(to) || to < from) throw bad('from/to fehlen');
+  const t = needsBetween(from, to);
+  return [...t.persons].map(([id, p]) => ({
+    personId: id,
+    days: Object.fromEntries([...p.days].map(([d, n]) => {
+      const sd = p.sport.get(d);
+      return [d, n ? { ...n, activities: sd?.activities ?? [], planned: d >= todayYmd() ? sd?.plannedList ?? [] : [] } : null];
+    })),
+  }));
+});
+
+route('PUT', '/api/persons/:id/sport', async ({ req, user, params }) => {
+  user();
+  const id = Number(params[0]);
+  if (!get('SELECT id FROM persons WHERE id = ?', id)) throw new HttpError(404, 'Person nicht gefunden');
+  const b = await readJson(req);
+  const key = str(b.key, 200);
+  if (!/^shb_[\w-]{16,}$/.test(key)) throw bad('Der Schlüssel aus Sport fängt mit „shb_“ an. Bitte ganz kopieren.');
+  let url: string;
+  try { url = cleanSportUrl(str(b.url, 300)); } catch (e) { throw bad((e as Error).message); }
+  try { await syncSport(id, { url, key }); } catch (e) { throw bad((e as Error).message); }
+  return persons().find((p) => p.id === id);
+});
+route('POST', '/api/persons/:id/sport/sync', async ({ user, params }) => {
+  user();
+  const id = Number(params[0]);
+  try { await syncSport(id); } catch (e) {
+    run('UPDATE persons SET sport_error = ?, sport_synced_at = ? WHERE id = ?', (e as Error).message, Date.now(), id);
+    throw bad((e as Error).message);
+  }
+  return persons().find((p) => p.id === id);
+});
+route('DELETE', '/api/persons/:id/sport', ({ user, params }) => {
+  user();
+  const id = Number(params[0]);
+  run('UPDATE persons SET sport_url = NULL, sport_key = NULL, sport_profile = NULL, sport_synced_at = NULL, sport_error = NULL WHERE id = ?', id);
+  run('DELETE FROM sport_days WHERE person_id = ?', id);
+  return { ok: true };
+});
 
 // ---------- Dateien ----------
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -570,7 +691,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (process.env.HB_NO_LISTEN !== '1') {
-  server.listen(PORT, () => console.log(`HelloBroch ${VERSION} läuft auf Port ${PORT} (Web: ${WEB_DIR})`));
+  server.listen(PORT, () => console.log(`HelloBroch ${VERSION} läuft auf Port ${PORT} (Web: ${WEB_DIR}, Claude: ${MODE})`));
+  // Trainingsdaten aus Sport halbstündlich holen; fehlende Nährwerte nach dem Start ergänzen
+  setInterval(() => syncAll(30).catch(() => {}), 10 * 60_000).unref();
+  setTimeout(() => { syncAll(30).catch(() => {}); scheduleNutrition(); }, 5000).unref();
   const stop = () => { server.close(); db.close(); process.exit(0); };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);

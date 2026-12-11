@@ -25,8 +25,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ThemePlugin.class);
         super.onCreate(savedInstanceState);
         dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        bg = dark ? 0xFF0D1016 : 0xFFF7F8FA;   // --bg aus styles.css (dunkel wie Sport, hell wie Write)
-        nav = dark ? 0xFF0D1016 : 0xFFFFFFFF;  // Farbe der App-Navigation unten
+        bg = dark ? 0xFF0E1311 : 0xFFF5F6F1;   // --bg aus styles.css (dunkel wie Sport, hell und frisch)
+        nav = dark ? 0xFF0E1311 : 0xFFFFFFFF;  // Farbe der App-Navigation unten
         systemBars();
     }
 

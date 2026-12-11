@@ -1,4 +1,4 @@
-import type { Person } from './api';
+import type { Person, RecipeSummary } from './api';
 import { personById } from './state';
 import { dietGroups, findFoods, splitList } from './shared/dislikes';
 
@@ -26,3 +26,25 @@ export function conflictText(c: Conflict, withHits = true) {
   if (c.kind === 'ernaehrung') return `${c.person.name} isst ${c.person.diet.toLowerCase()}: ${c.word}${hits}`;
   return `${c.person.name} mag nicht: ${c.word}${hits}`;
 }
+
+/** Kleine Etiketten auf dem Rezeptbild, wie bei Kochboxen: Schnell, Veggie, Eiweißreich, Leicht, Familienliebling */
+export function badgesFor(r: RecipeSummary): { label: string; tone: 'green' | 'lime' | 'orange' }[] {
+  const out: { label: string; tone: 'green' | 'lime' | 'orange' }[] = [];
+  const tags = r.tags.map((t) => t.toLowerCase());
+  const loves = r.ratings.filter((x) => x.value === 1).length;
+  if (loves >= 2 && !r.ratings.some((x) => x.value === -1)) out.push({ label: 'Familienliebling', tone: 'orange' });
+  if (r.totalMin && r.totalMin <= 30) out.push({ label: 'Schnell', tone: 'green' });
+  if (tags.some((t) => /vegan/.test(t))) out.push({ label: 'Vegan', tone: 'lime' });
+  else if (tags.some((t) => /vegetar|veggie/.test(t))) out.push({ label: 'Veggie', tone: 'lime' });
+  if ((r.nutrition?.protein ?? 0) >= 30) out.push({ label: 'Eiweißreich', tone: 'green' });
+  else if (r.kcal && r.kcal <= 550) out.push({ label: 'Leicht', tone: 'lime' });
+  return out.slice(0, 2);
+}
+
+/** 1.25 → „1¼“, 0.5 → „½“ */
+export function portionStr(n: number) {
+  const whole = Math.floor(n + 1e-9), rest = Math.round((n - whole) * 4);
+  const frac = ['', '¼', '½', '¾'][rest] ?? '';
+  return `${whole || !frac ? whole : ''}${frac}`;
+}
+export const kcalStr = (n: number | null | undefined) => (n ? `${Math.round(n).toLocaleString('de-DE')} kcal` : '');

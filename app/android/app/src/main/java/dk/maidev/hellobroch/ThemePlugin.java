@@ -14,8 +14,8 @@ public class ThemePlugin extends Plugin {
         boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", true));
         int bg, nav;
         try {
-            bg = Color.parseColor(call.getString("bg", dark ? "#0d1016" : "#f7f8fa"));
-            nav = Color.parseColor(call.getString("nav", dark ? "#0d1016" : "#ffffff"));
+            bg = Color.parseColor(call.getString("bg", dark ? "#0e1311" : "#f5f6f1"));
+            nav = Color.parseColor(call.getString("nav", dark ? "#0e1311" : "#ffffff"));
         } catch (IllegalArgumentException e) {
             call.reject("Ungültige Farbe");
             return;

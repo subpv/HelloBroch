@@ -16,7 +16,7 @@ Darin liegen die Datenbank und die Rezeptfotos. Es bleibt klein.
 | Image tag | `latest` |
 | Port | Container-Port `8080` → Host-Port `30091` (oder ein anderer freier Port) |
 | Storage | Host Path: dein Dataset `/mnt/tank/apps/hellobroch` → Mount Path `/data` |
-| Environment (optional) | `TZ` = `Europe/Berlin` |
+| Environment (optional) | `TZ` = `Europe/Berlin`, `CLAUDE_CODE_OAUTH_TOKEN` = dein Claude-Schlüssel (siehe Abschnitt 7) |
 
 Speichern. Danach `http://<NAS-IP>:30091` im Browser öffnen.
 Beim ersten Öffnen legst du dein Konto an (das wird Admin). Die Familie bekommt ihre Konten unter **Mehr → Konten**.
@@ -32,6 +32,7 @@ services:
       - /mnt/tank/apps/hellobroch:/data
     environment:
       TZ: Europe/Berlin
+      CLAUDE_CODE_OAUTH_TOKEN: ""   # optional, siehe Abschnitt 7
     restart: unless-stopped
 ```
 
@@ -72,3 +73,26 @@ Dann die App in **Apps** einmal neu starten (oder bei der App auf **Update** kli
 
 ## 6. Sicherung
 Mach Snapshots vom Dataset `hellobroch` (**Data Protection → Periodic Snapshot Tasks**). Darin steckt alles.
+
+## 7. Claude einschalten (Wochenplan-Vorschläge, Nährwerte)
+HelloBroch nutzt dein normales Claude-Abo (Pro oder Max), genau wie Sport: kein API-Schlüssel, keine Extrakosten.
+Die Anfragen zählen zu deinem normalen Claude-Limit.
+
+1. Am PC mit installiertem Claude Code im Terminal:
+   ```bash
+   claude setup-token
+   ```
+   Im Browser anmelden. Danach steht ein langer Schlüssel da, der mit `sk-ant-oat` anfängt. Kopieren.
+   (Du kannst denselben Schlüssel wie bei Sport nehmen.) Wie ein Passwort behandeln.
+2. TrueNAS → **Apps** → `hellobroch` → **Edit** → bei **Environment** hinzufügen:
+   `CLAUDE_CODE_OAUTH_TOKEN` = der Schlüssel. Speichern, die App startet neu.
+3. In HelloBroch unter **Mehr → Claude** steht dann „bereit“.
+
+Optional: `CLAUDE_MODEL` = `opus` (gründlicher, braucht mehr vom Limit; Standard ist `sonnet`).
+Ohne Schlüssel läuft alles andere ganz normal, nur ohne Claude.
+
+## 8. Sport verbinden
+Jede Person verbindet sich selbst: in **Sport** unter **Mehr → HelloBroch verbinden** einen Schlüssel erstellen,
+dann in **HelloBroch** unter **Mehr → Haushalt → Person → Mit der Sport-App verbinden** die Sport-Adresse und den
+Schlüssel einfügen. Dafür braucht Sport ein Update (Prompt dafür: [SPORT-PROMPT.md](SPORT-PROMPT.md)).
+Der HelloBroch-Server muss die Sport-Adresse erreichen können (z. B. `https://sport.maidev.dk`).
