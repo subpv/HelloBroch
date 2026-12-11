@@ -2,6 +2,9 @@ import { render } from 'preact';
 import { App } from './App';
 import { isTauri, session, setSession } from './api';
 import './styles.css';
+import { applyTheme } from './theme';
+
+applyTheme();
 
 // Desktop-App kommt vom Server zurück mit "#token=…" (siehe unten): Anmeldung übernehmen.
 const m = location.hash.match(/^#token=([\w-]+)/);

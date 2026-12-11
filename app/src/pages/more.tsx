@@ -5,6 +5,7 @@ import { Avatar, Icon, Sheet, Stepper, TagInput } from '../ui';
 import { COMMON_ALLERGIES, COMMON_DISLIKES, joinList, splitList } from '../shared/dislikes';
 import { portionLabel } from '../util';
 import { APP_VERSION, checkForUpdate } from '../update';
+import { setTheme, theme, type Theme } from '../theme';
 
 const COLORS = ['#e8833a', '#3a9be8', '#5bb974', '#c25bd6', '#e85a5a', '#d6b13a', '#3ac2b8', '#8a7ce8'];
 
@@ -85,6 +86,11 @@ export function MorePage() {
 
       <section class="section">
         <h2>App</h2>
+        <div class="field-label">Darstellung</div>
+        <div class="seg">
+          {([['auto', 'Automatisch'], ['dark', 'Dunkel'], ['light', 'Hell']] as [Theme, string][]).map(([k, l]) =>
+            <button class={theme.value === k ? 'on' : ''} onClick={() => setTheme(k)}>{l}</button>)}
+        </div>
         <div class="list">
           <button class="list-row" onClick={() => api('POST', '/api/examples').then((r) => { say(r.added ? `${r.added} Beispielrezepte geladen` : 'Die Beispielrezepte sind schon da'); loadRecipes(); }).catch(fail)}><Icon name="sparkle" size={18} /><span class="grow">Beispielrezepte laden</span></button>
           <button class="list-row" onClick={() => setPwOpen(true)}><Icon name="key" size={18} /><span class="grow">Passwort ändern</span></button>

@@ -14,23 +14,38 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private boolean dark;
+    private int bg, nav;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Installiert App-Updates direkt vom eigenen Server (siehe app/src/update.ts)
         registerPlugin(InstallerPlugin.class);
+        // Status- und Navigationsleiste folgen der Darstellung der App (siehe app/src/theme.ts)
+        registerPlugin(ThemePlugin.class);
         super.onCreate(savedInstanceState);
+        dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        bg = dark ? 0xFF0D1016 : 0xFFF7F8FA;   // --bg aus styles.css (dunkel wie Sport, hell wie Write)
+        nav = dark ? 0xFF0D1016 : 0xFFFFFFFF;  // Farbe der App-Navigation unten
         systemBars();
     }
 
+    /** Neue Farben aus der Oberfläche übernehmen (Einstellung „Darstellung“) */
+    void applyBars(boolean dark, int bg, int nav) {
+        this.dark = dark; this.bg = bg; this.nav = nav;
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setAppearanceLightStatusBars(!dark);
+        c.setAppearanceLightNavigationBars(!dark);
+        View content = findViewById(android.R.id.content);
+        ViewCompat.requestApplyInsets(content);
+    }
+
     /**
-     * Status- und Navigationsleiste in den Farben der App (hell/dunkel wie das Handy).
+     * Status- und Navigationsleiste in den Farben der App.
      * Ab Android 15 zeichnen Apps immer unter die Leisten: deshalb Abstand für Leisten und Tastatur selbst setzen,
      * damit nichts unter der Uhr oder der Navigationsleiste verschwindet.
      */
     private void systemBars() {
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        int bg = dark ? 0xFF1A1714 : 0xFFFBF6EF;   // --bg aus styles.css
-        int nav = dark ? 0xFF24201C : 0xFFFFFFFF;  // --surface (Navigationsleiste der App)
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(0x00000000);
         getWindow().setNavigationBarColor(0x00000000);

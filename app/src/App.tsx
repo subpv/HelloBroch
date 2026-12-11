@@ -56,7 +56,7 @@ function Main() {
   return (
     <div class="layout">
       <nav class="nav">
-        <div class="brand"><img src="favicon.svg" alt="" width="28" height="28" /> HelloBroch</div>
+        <div class="brand"><img src="favicon.svg" alt="" width="34" height="34" /> HelloBroch</div>
         <NavLink to="/rezepte" icon="book" label="Rezepte" active={tab === 'rezepte'} />
         <NavLink to="/woche" icon="calendar" label="Woche" active={tab === 'woche'} />
         <NavLink to="/einkauf" icon="cart" label="Einkauf" active={tab === 'einkauf'} />
@@ -140,7 +140,7 @@ function Login({ needServer = false }: { needServer?: boolean }) {
   return (
     <div class="login">
       <form class="login-card" onSubmit={submit}>
-        <img src="favicon.svg" alt="" width="64" height="64" />
+        <img src="favicon.svg" alt="" width="96" height="96" />
         <h1>HelloBroch</h1>
         <p class="muted">{setup ? 'Willkommen! Lege das erste Konto an. Es wird Admin und kann später Konten für die Familie anlegen.' : 'Wochenplan, Rezepte und Einkaufsliste für die Familie.'}</p>
         {needServer && (editServer ? (
