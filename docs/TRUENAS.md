@@ -14,11 +14,11 @@ Darin liegen die Datenbank und die Rezeptfotos. Es bleibt klein.
 | Application name | `hellobroch` |
 | Image repository | `ghcr.io/subpv/hellobroch` |
 | Image tag | `latest` |
-| Port | Container-Port `8080` → Host-Port `30090` (oder ein anderer freier Port) |
+| Port | Container-Port `8080` → Host-Port `30091` (oder ein anderer freier Port) |
 | Storage | Host Path: dein Dataset `/mnt/tank/apps/hellobroch` → Mount Path `/data` |
 | Environment (optional) | `TZ` = `Europe/Berlin` |
 
-Speichern. Danach `http://<NAS-IP>:30090` im Browser öffnen.
+Speichern. Danach `http://<NAS-IP>:30091` im Browser öffnen.
 Beim ersten Öffnen legst du dein Konto an (das wird Admin). Die Familie bekommt ihre Konten unter **Mehr → Konten**.
 
 ### Oder per YAML (Apps → Discover Apps → ⋮ → Install via YAML)
@@ -27,7 +27,7 @@ services:
   hellobroch:
     image: ghcr.io/subpv/hellobroch:latest
     ports:
-      - "30090:8080"
+      - "30091:8080"
     volumes:
       - /mnt/tank/apps/hellobroch:/data
     environment:
@@ -43,14 +43,14 @@ oder in TrueNAS unter **Apps → Configuration → Docker Registries** deinen Gi
 Wie bei juice über deinen Cloudflare-Tunnel:
 **Cloudflare Zero Trust → Networks → Tunnels → dein Tunnel → Public hostname → Add**
 - Subdomain `hellobroch`, Domain `maidev.dk`
-- Service `HTTP` → `<NAS-IP>:30090`
+- Service `HTTP` → `<NAS-IP>:30091`
 
 (Läuft `cloudflared` als TrueNAS-App, die NAS-IP nehmen, nicht `localhost`.)
 Kein Cloudflare Access davorschalten: die Apps können diese Anmeldung nicht. HelloBroch hat eigene Konten.
 Danach `https://hellobroch.maidev.dk` öffnen und das erste Konto anlegen.
 
 ## 4. Apps verbinden
-- **Browser:** `https://hellobroch.maidev.dk` (im Heimnetz geht auch `http://<NAS-IP>:30090`)
+- **Browser:** `https://hellobroch.maidev.dk` (im Heimnetz geht auch `http://<NAS-IP>:30091`)
 - **Android:** APK installieren (siehe [RELEASE.md](RELEASE.md)), anmelden. Die App verbindet sich von selbst mit `hellobroch.maidev.dk`.
 - **Fedora:** `.rpm` aus dem GitHub-Release installieren:
   ```bash

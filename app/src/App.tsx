@@ -124,7 +124,7 @@ function Login({ needServer = false }: { needServer?: boolean }) {
         <p class="muted">{setup ? 'Willkommen! Lege das erste Konto an. Es wird Admin und kann später Konten für die Familie anlegen.' : 'Wochenplan, Rezepte und Einkaufsliste für die Familie.'}</p>
         {needServer && (editServer ? (
           <label>Server-Adresse
-            <input value={server} onInput={(e) => setServer(e.currentTarget.value)} placeholder="z. B. https://hellobroch.maidev.dk oder 192.168.1.20:30090" inputMode="url" autoCapitalize="off" autoCorrect="off" required />
+            <input value={server} onInput={(e) => setServer(e.currentTarget.value)} placeholder="z. B. https://hellobroch.maidev.dk oder 192.168.1.20:30091" inputMode="url" autoCapitalize="off" autoCorrect="off" required />
           </label>
         ) : (
           <p class="muted small">Server: {base.replace(/^https?:\/\//, '')} · <button type="button" class="link-btn" onClick={() => setEditServer(true)}>ändern</button></p>
