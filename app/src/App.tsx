@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, cleanUrl, DEFAULT_SERVER, isAndroid, isTauri, offline, servedByServer, session, setSession } from './api';
-import { back, go, loadBase, me, route, toast } from './state';
+import { back, closeToast, go, loadBase, me, route, toast } from './state';
 import { Icon } from './ui';
 import { checkForUpdate, dismissUpdate, installUpdate, update, updateState } from './update';
 import { RecipesPage, RecipePage, RecipeEditPage } from './pages/recipes';
@@ -68,7 +68,12 @@ function Main() {
         <UpdateBanner />
         {page}
       </main>
-      {toast.value && <div class="toast" role="status">{toast.value}</div>}
+      {toast.value && (
+        <div class="toast" role="status">
+          <span>{toast.value.msg}</span>
+          {toast.value.undo && <button class="toast-btn" onClick={() => { const u = toast.value?.undo; closeToast(); u?.(); }}>Rückgängig</button>}
+        </div>
+      )}
     </div>
   );
 }

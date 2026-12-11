@@ -18,9 +18,15 @@ document.addEventListener('visibilitychange', () => {
   else if (hiddenAt && Date.now() - hiddenAt > 20_000) refresh.value++;
 });
 
-export const toast = signal<string | null>(null);
+export type Toast = { msg: string; undo?: () => void };
+export const toast = signal<Toast | null>(null);
 let tt: ReturnType<typeof setTimeout>;
-export function say(msg: string) { toast.value = msg; clearTimeout(tt); tt = setTimeout(() => (toast.value = null), 3200); }
+/** Kurze Meldung unten; mit `undo` erscheint ein „Rückgängig“-Knopf (und sie bleibt etwas länger stehen) */
+export function say(msg: string, undo?: () => void) {
+  toast.value = { msg, undo }; clearTimeout(tt);
+  tt = setTimeout(() => (toast.value = null), undo ? 6000 : 3200);
+}
+export function closeToast() { clearTimeout(tt); toast.value = null; }
 export const fail = (e: unknown) => say((e as Error)?.message ?? String(e));
 
 export async function loadBase() {

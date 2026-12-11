@@ -118,6 +118,7 @@ export function RecipePage({ id }: { id: number }) {
   const [servings, setServings] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
   const [done, setDone] = useState<Set<number>>(new Set());
+  const [got, setGot] = useState<Set<number>>(new Set()); // Zutaten, die beim Kochen schon bereitliegen
   const [awake, setAwake] = useState(false);
   useEffect(() => { api<Recipe>('GET', `/api/recipes/${id}`).then((x) => { setR(x); setServings((s) => s || x.servings); }).catch(fail); }, [id, refresh.value]);
   // Beim Kochen: Bildschirm bleibt an, solange das Rezept offen ist
@@ -188,8 +189,8 @@ export function RecipePage({ id }: { id: number }) {
       <section class="section">
         <div class="section-head"><h2>Zutaten</h2><Stepper value={servings} onChange={setServings} min={1} max={30} label={servings === 1 ? 'Portion' : 'Portionen'} /></div>
         <ul class="ingredients">
-          {r.ingredients.map((i) => (
-            <li>
+          {r.ingredients.map((i, n) => (
+            <li class={got.has(n) ? 'done' : ''} onClick={() => { const x = new Set(got); x.has(n) ? x.delete(n) : x.add(n); setGot(x); }}>
               <span class="amt">{i.amount !== null ? `${fmtAmount(i.amount * scale, i.unit)} ${i.unit ? unitLabel(i.unit, i.amount * scale) : ''}` : ''}</span>
               <span>{i.name}{i.note ? <span class="muted"> ({i.note})</span> : null}</span>
             </li>

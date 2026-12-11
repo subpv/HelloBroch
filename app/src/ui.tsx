@@ -57,8 +57,13 @@ export function foodEmoji(title: string, tags: string[] = []) {
   const t = (title + ' ' + tags.join(' ')).toLowerCase();
   return FOOD.find(([re]) => re.test(t))?.[1] ?? '🍽️';
 }
+const WARM = [18, 38, 60, 100, 150, 200, 265, 330];
 export function Thumb({ src, title, tags, class: cls = '' }: { src?: string; title: string; tags?: string[]; class?: string }) {
-  return <div class={`thumb ${cls}`}>{src ? <img src={src} alt="" loading="lazy" /> : <span class="thumb-ph" aria-hidden="true">{foodEmoji(title, tags)}</span>}</div>;
+  if (src) return <div class={`thumb ${cls}`}><img src={src} alt="" loading="lazy" /></div>;
+  // Jedes Gericht bekommt seinen eigenen, gleichbleibenden Farbton, damit die Karten nicht alle gleich aussehen
+  let h = 0;
+  for (const c of title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return <div class={`thumb ph ${cls}`} style={{ '--hue': WARM[h % WARM.length] }}><span class="thumb-ph" aria-hidden="true">{foodEmoji(title, tags)}</span></div>;
 }
 
 /** Person mit kleinem Bewertungs-Emoji unten rechts */

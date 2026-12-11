@@ -63,6 +63,7 @@ export function MorePage() {
                 {u.id !== me.value?.id && <button class="icon-btn small" aria-label="Konto löschen" onClick={async () => {
                   if (confirm(`Konto „${u.username}“ löschen? Die Person und ihre Bewertungen bleiben erhalten.`)) await api('DELETE', `/api/users/${u.id}`).then(() => { loadUsers(); loadPersons(); }).catch(fail);
                 }}><Icon name="trash" size={16} /></button>}
+                {u.id === me.value?.id && <span class="icon-btn-space" aria-hidden="true" />}
               </div>
             ))}
           </div>

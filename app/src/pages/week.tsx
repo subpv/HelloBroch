@@ -30,7 +30,7 @@ export function WeekPage() {
           <button class="icon-btn" onClick={() => (week.value = addDays(mon, 7))} aria-label="Nächste Woche"><Icon name="next" /></button>
         </div>
       </header>
-      <p class="week-label">{weekLabel(mon)}</p>
+      <p class="week-label">{weekLabel(mon)}{meals.length > 0 && <> · {new Set(meals.map((m) => m.date)).size} von 7 Tagen geplant</>}</p>
       <div class="days">
         {days.map((d) => {
           const dm = meals.filter((m) => m.date === d);
@@ -127,8 +127,13 @@ function MealSheet({ date, meal, onClose, onSaved }: { date: string; meal?: Meal
   }
   async function remove() {
     if (!meal) return;
-    await api('DELETE', `/api/meals/${meal.id}`).catch(fail);
+    try { await api('DELETE', `/api/meals/${meal.id}`); } catch (e) { fail(e); return; }
     onSaved();
+    // Versehentlich gelöscht? Mit „Rückgängig“ wird der Eintrag genauso neu angelegt
+    const m = meal;
+    say(`${m.title} entfernt`, () => api('POST', '/api/meals', {
+      date: m.date, slot: m.slot, recipeId: m.recipeId, title: m.freeTitle, eaters: m.eaters, guests: m.guests, servings: m.servings, note: m.note,
+    }).then(onSaved).catch(fail));
   }
   const toggle = (id: number) => setEaters(eaters.includes(id) ? eaters.filter((x) => x !== id) : [...eaters, id]);
 
