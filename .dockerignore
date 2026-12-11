@@ -1,0 +1,7 @@
+**/node_modules
+app/dist
+app/android
+app/src-tauri
+server/dist
+server/data
+.git

@@ -1,0 +1,8 @@
+node_modules
+server/data
+server/dist
+app/dist
+apk/*.apk
+apk/latest.json
+*.jks
+*.keystore

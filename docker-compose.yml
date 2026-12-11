@@ -1,0 +1,8 @@
+# Zum Ausprobieren auf einem normalen Rechner mit Docker. Auf TrueNAS: siehe docs/TRUENAS.md
+services:
+  hellobroch:
+    build: .
+    ports: ["8080:8080"]
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

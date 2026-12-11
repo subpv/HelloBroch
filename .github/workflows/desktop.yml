@@ -1,0 +1,53 @@
+name: Desktop-Apps
+# Baut den Fedora-Installer (.rpm), ein AppImage und den Windows-Installer und hängt sie an das GitHub-Release v<version>.
+# Nur nötig, wenn sich die Desktop-Hülle (app/src-tauri) ändert: die Oberfläche selbst kommt immer vom Server.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version ohne v (z. B. 0.1.0); das Release v<version> wird angelegt, falls es fehlt'
+        required: true
+permissions:
+  contents: write
+jobs:
+  fedora:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bauwerkzeuge
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev patchelf
+      - name: Fedora-Paket (rpm) + AppImage
+        working-directory: app
+        env:
+          APP_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          npm ci --legacy-peer-deps
+          npx tauri build --bundles rpm,appimage --config "{\"version\":\"${{ github.event.inputs.version }}\"}"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/src-tauri/target/release/bundle/rpm/*.rpm
+            app/src-tauri/target/release/bundle/appimage/*.AppImage
+          tag_name: v${{ github.event.inputs.version }}
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Windows-Installer
+        working-directory: app
+        shell: bash
+        env:
+          APP_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          npm ci --legacy-peer-deps
+          npx tauri build --bundles nsis --config "{\"version\":\"${{ github.event.inputs.version }}\"}"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: app/src-tauri/target/release/bundle/nsis/*.exe
+          tag_name: v${{ github.event.inputs.version }}

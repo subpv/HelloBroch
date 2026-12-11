@@ -1,0 +1,36 @@
+# HelloBroch – Notizen für Claude
+
+Private Familien-App (Wochenplan, Rezepte, Einkaufsliste) des Besitzers. Hobbyprojekt. Server auf TrueNAS SCALE,
+Apps für Android und Fedora. **Alles auf Deutsch** (Oberfläche, Texte, Anleitungen). Konzept und offene Schritte: `KONZEPT.md`.
+Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des Besitzers ist `subpv/sport`.
+
+## Aufbau
+- `server/src/index.ts` – HTTP-Server + alle API-Routen (ohne Framework), `db.ts` Schema (node:sqlite), `importer.ts` Rezept-Import
+  (JSON-LD schema.org/Recipe), `examples.ts` eigene Beispielrezepte. Gebündelt mit esbuild zu `server/dist/server.mjs`.
+- `app/src/shared/units.ts` – Einheiten, `parseIngredient`, `fmtAmount` (deutsche Brüche/Komma), `mergeIngredients`
+  (Einkaufsliste: g/kg, ml/l, Löffel bleiben Löffel, Zähleinheiten werden aufgerundet). `categories.ts` – Abteilungen per Stichwort
+  (längstes Stichwort gewinnt). Beide werden vom Server mitgebündelt. Tests: `server/test/*.test.ts`.
+- `app/src/` – Preact + Signals. `App.tsx` (Login/Erst-Einrichtung, Navigation über `#/…`), `pages/recipes.tsx`, `pages/week.tsx`,
+  `pages/shopping.tsx`, `pages/more.tsx`, `api.ts` (Token, Offline-Cache für GET, Warteschlange fürs Abhaken), `update.ts`.
+- Datenmodell: ein Server = ein Haushalt. `users` (Login) ↔ `persons` (essen mit, `portion`, `active`, Allergien). `meals.eaters` =
+  JSON-Liste von Personen-IDs + `guests`; Portionen = Summe der Portionsgrößen + Gäste. Einkaufs-Häkchen pro Wochenbereich (`shop_checks`).
+- Android: `app/android` (Capacitor 7), `InstallerPlugin.java` lädt die APK vom eigenen Server und startet die Installation.
+  Klartext-HTTP ist erlaubt (Server im Heimnetz ohne HTTPS).
+- Desktop: `app/src-tauri` (Tauri 2). `main.tsx` leitet die Desktop-App auf die Oberfläche des Servers um (`#token=` übergibt die Anmeldung),
+  damit sie mit dem Server aktualisiert wird.
+
+## Prüfen
+- `cd server && npm test && npx tsc --noEmit && npm run build`
+- `cd app && npx tsc --noEmit && npx vite build`
+- Oberfläche testen: Server mit `HB_DATA_DIR=<tmp> HB_WEB_DIR=../app/dist PORT=8099 node dist/server.mjs` starten, mit Playwright
+  klicken (Handy 390×844, Desktop 1280×800). Beim ersten Öffnen legt man das Admin-Konto an; „Beispiele laden“ füllt Rezepte.
+
+## Release
+`docs/RELEASE.md`. Workflow `release.yml` (Version eingeben) → signierte APK + `ghcr.io/subpv/hellobroch:latest`.
+Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` (Alias `hellobroch`). Signierschlüssel nie ändern.
+Nicht ohne Auftrag releasen.
+
+## Regeln
+- Der Besitzer ist kein Entwickler: einfach erklären, Befehle zum Kopieren, einer pro Block.
+- Keine Rezepte oder Bilder von Rezeptseiten ins Repo kopieren; der Import passiert zur Laufzeit beim Besitzer.
+- Keine Secrets, Keystores oder Passwörter committen.

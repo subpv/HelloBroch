@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "ES2023", "module": "ESNext", "moduleResolution": "bundler", "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["node"], "allowImportingTsExtensions": true, "lib": ["ES2023", "DOM"] }, "include": ["src", "test", "../app/src/shared"] }

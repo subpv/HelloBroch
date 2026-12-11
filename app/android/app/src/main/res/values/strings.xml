@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HelloBroch</string>
+    <string name="title_activity_main">HelloBroch</string>
+    <string name="package_name">dk.maidev.hellobroch</string>
+    <string name="custom_url_scheme">dk.maidev.hellobroch</string>
+</resources>

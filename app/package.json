@@ -1,0 +1,26 @@
+{
+  "name": "hellobroch",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "android:sync": "npm run build && cap sync android",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@preact/signals": "^2.0.0",
+    "preact": "^10.24.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@preact/preset-vite": "^2.9.0",
+    "@tauri-apps/cli": "^2.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0"
+  }
+}
