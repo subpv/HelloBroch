@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, cleanUrl, DEFAULT_SERVER, isAndroid, isTauri, offline, servedByServer, session, setSession } from './api';
-import { loadBase, me, route, toast } from './state';
+import { back, go, loadBase, me, route, toast } from './state';
 import { Icon } from './ui';
 import { checkForUpdate, dismissUpdate, installUpdate, update, updateState } from './update';
 import { RecipesPage, RecipePage, RecipeEditPage } from './pages/recipes';
@@ -24,6 +24,22 @@ function Main() {
     document.addEventListener('visibilitychange', onFocus);
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, [session.value?.token]);
+
+  // Android-Zurück-Taste: erst offenes Fenster schließen, dann eine Seite zurück, dann zur Rezeptliste, dann App in den Hintergrund
+  useEffect(() => {
+    if (!isAndroid()) return;
+    let h: { remove: () => void } | undefined;
+    import('@capacitor/app').then(async ({ App: Cap }) => {
+      h = await Cap.addListener('backButton', () => {
+        if (document.querySelector('.sheet-bg')) { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
+        const cur = route.value;
+        if (/^\/rezept\//.test(cur)) back('/rezepte');
+        else if (cur !== '/rezepte') go('/rezepte');
+        else Cap.minimizeApp();
+      });
+    });
+    return () => h?.remove();
+  }, []);
 
   const r = route.value;
   const tab = r.startsWith('/woche') ? 'woche' : r.startsWith('/einkauf') ? 'einkauf' : r.startsWith('/mehr') ? 'mehr' : 'rezepte';

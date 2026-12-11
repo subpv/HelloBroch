@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, img, type Meal, type RecipeSummary, type Slot } from '../api';
-import { fail, go, loadRecipes, persons, personById, recipes, say, week } from '../state';
-import { Avatar, Icon, RATING, Sheet, Stepper } from '../ui';
+import { fail, go, loadRecipes, persons, personById, recipes, refresh, say, week } from '../state';
+import { Avatar, Icon, RATING, Sheet, Stepper, Thumb } from '../ui';
 import { addDays, dateShort, dayLong, monday, SLOT_LABEL, today, weekLabel, minutes } from '../util';
 
 export function WeekPage() {
@@ -10,8 +10,15 @@ export function WeekPage() {
   const mon = week.value;
   const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
   const load = () => api<Meal[]>('GET', `/api/meals?from=${mon}&to=${addDays(mon, 6)}`).then(setMeals).catch(fail);
-  useEffect(() => { load(); if (!recipes.value.length) loadRecipes().catch(() => {}); }, [mon]);
+  useEffect(() => { load(); loadRecipes().catch(() => {}); }, [mon, refresh.value]);
   const t = today();
+  // Beim ersten Öffnen der aktuellen Woche zum heutigen Tag springen (auf dem Handy liegen sonst die vergangenen Tage oben)
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !meals.length && mon !== monday(t)) return;
+    const el = document.querySelector('.day.today');
+    if (el && t !== mon) { jumped.current = true; el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -12); }
+  }, [meals]);
 
   return (
     <div class="page">
@@ -19,7 +26,7 @@ export function WeekPage() {
         <h1>Woche</h1>
         <div class="week-nav">
           <button class="icon-btn" onClick={() => (week.value = addDays(mon, -7))} aria-label="Vorige Woche"><Icon name="back" /></button>
-          <button class="btn ghost small" onClick={() => (week.value = monday(t))} disabled={mon === monday(t)}>Heute</button>
+          {mon !== monday(t) && <button class="btn ghost small" onClick={() => (week.value = monday(t))}>Heute</button>}
           <button class="icon-btn" onClick={() => (week.value = addDays(mon, 7))} aria-label="Nächste Woche"><Icon name="next" /></button>
         </div>
       </header>
@@ -30,10 +37,12 @@ export function WeekPage() {
           return (
             <section class={`day ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}`}>
               <div class="day-head">
-                <h3>{dayLong(d)} <span class="muted">{dateShort(d)}</span></h3>
+                <h3>{dayLong(d)} <span class="muted">{dateShort(d)}</span>{d === t && <span class="today-tag">Heute</span>}</h3>
                 <button class="icon-btn small" onClick={() => setEdit({ date: d })} aria-label={`Essen für ${dayLong(d)} eintragen`}><Icon name="plus" size={20} /></button>
               </div>
-              {dm.length === 0 ? <button class="day-empty" onClick={() => setEdit({ date: d })}>Noch nichts geplant</button> : dm.map((m) => <MealRow m={m} onClick={() => setEdit({ meal: m, date: d })} />)}
+              <div class="day-meals">
+                {dm.length === 0 ? <button class="day-empty" onClick={() => setEdit({ date: d })}>Noch nichts geplant</button> : dm.map((m) => <MealRow m={m} onClick={() => setEdit({ meal: m, date: d })} />)}
+              </div>
             </section>
           );
         })}
@@ -49,7 +58,7 @@ function MealRow({ m, onClick }: { m: Meal; onClick: () => void }) {
   const missing = persons.value.filter((p) => p.active && !m.eaters.includes(p.id));
   return (
     <button class={`meal ${m.recipeId ? '' : 'free'}`} onClick={onClick}>
-      <div class="meal-thumb">{m.image ? <img src={img(m.image)} alt="" loading="lazy" /> : <span>{m.recipeId ? m.title.slice(0, 1) : '–'}</span>}</div>
+      <Thumb class="meal-thumb" src={img(m.image)} title={m.title} />
       <div class="meal-body">
         <div class="meal-slot">{SLOT_LABEL[m.slot]}</div>
         <div class="meal-title">{m.title}</div>
@@ -154,7 +163,7 @@ function MealSheet({ date, meal, onClose, onSaved }: { date: string; meal?: Meal
           </>
         ) : chosen && !picking ? (
           <div class="chosen">
-            <div class="meal-thumb">{chosen.image ? <img src={img(chosen.image)} alt="" /> : <span>{chosen.title.slice(0, 1)}</span>}</div>
+            <Thumb class="meal-thumb" src={img(chosen.image)} title={chosen.title} tags={chosen.tags} />
             <div class="grow"><b>{chosen.title}</b><div class="warns">{warnings(chosen, eaters).map((w) => <span class={`warn ${w.hard ? 'hard' : ''}`}>{w.text}</span>)}</div></div>
             <button class="btn small" onClick={() => setPicking(true)}>Ändern</button>
           </div>
@@ -168,7 +177,7 @@ function MealSheet({ date, meal, onClose, onSaved }: { date: string; meal?: Meal
                 const fans = eaters.filter((id) => r.ratings.find((x) => x.personId === id)?.value === 1).map(personById);
                 return (
                   <button class={`pick ${r.id === recipeId ? 'on' : ''}`} onClick={() => { setRecipeId(r.id); setPicking(false); }}>
-                    <div class="meal-thumb">{r.image ? <img src={img(r.image)} alt="" loading="lazy" /> : <span>{r.title.slice(0, 1)}</span>}</div>
+                    <Thumb class="meal-thumb" src={img(r.image)} title={r.title} tags={r.tags} />
                     <div class="grow">
                       <b>{r.title}</b>
                       <div class="meta">{r.totalMin ? <span>{minutes(r.totalMin)}</span> : null}{fans.length > 0 && <span>{RATING[1]} {fans.map((p) => p!.name).join(', ')}</span>}</div>

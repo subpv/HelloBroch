@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { api, img, type Recipe, type RecipeDraft, type RecipeSummary, type Rating } from '../api';
-import { back, fail, go, loadRecipes, me, persons, personById, recipes, say, week } from '../state';
-import { Avatar, Empty, Icon, RATING, RATING_TEXT, Sheet, Stepper } from '../ui';
+import { back, fail, go, loadRecipes, me, persons, personById, recipes, refresh, say, week } from '../state';
+import { Avatar, Empty, Icon, RATING, RATING_TEXT, RatedAvatar, Sheet, Stepper, Thumb } from '../ui';
 import { ago, minutes, shrinkImage, SLOT_LABEL, addDays, dayShort, dateShort, today, monday } from '../util';
 import { fmtIngredient, parseIngredient, fmtAmount, unitLabel } from '../shared/units';
 
@@ -13,7 +13,7 @@ export function RecipesPage() {
   const [filter, setFilter] = useState<Filter>('alle');
   const [tag, setTag] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  useEffect(() => { loadRecipes().catch(fail); }, []);
+  useEffect(() => { loadRecipes().catch(fail); }, [refresh.value]);
 
   const active = persons.value.filter((p) => p.active);
   const mine = me.value?.personId;
@@ -37,7 +37,7 @@ export function RecipesPage() {
         </div>
       </header>
       <div class="search"><Icon name="search" size={18} /><input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Rezept oder Zutat suchen" type="search" /></div>
-      <div class="chips">
+      <div class="chips scroll">
         {([['alle', 'Alle'], ['allen', 'Allen schmeckt’s'], ['unbewertet', 'Von mir unbewertet'], ['lange', 'Lange nicht gekocht']] as [Filter, string][]).map(([k, l]) =>
           <button class={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}
         {tags.map((t) => <button class={`chip tag ${tag === t ? 'on' : ''}`} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
@@ -62,7 +62,7 @@ export function RecipesPage() {
 function RecipeCard({ r }: { r: RecipeSummary }) {
   return (
     <a class="card recipe-card" href={`#/rezept/${r.id}`}>
-      <div class="thumb">{r.image ? <img src={img(r.image)} alt="" loading="lazy" /> : <span class="thumb-ph">{r.title.slice(0, 1)}</span>}</div>
+      <Thumb src={img(r.image)} title={r.title} tags={r.tags} />
       <div class="card-body">
         <h3>{r.title}</h3>
         <div class="meta">
@@ -80,7 +80,7 @@ export function RatingDots({ ratings }: { ratings: Rating[] }) {
   if (!ratings.length) return <div class="rating-dots muted small">noch nicht bewertet</div>;
   return (
     <div class="rating-dots">
-      {ratings.map((x) => { const p = personById(x.personId); return p ? <span class="rd" title={`${p.name}: ${RATING_TEXT[x.value]}`}><Avatar p={p} size={20} />{RATING[x.value]}</span> : null; })}
+      {ratings.map((x) => { const p = personById(x.personId); return p ? <RatedAvatar p={p} value={x.value} /> : null; })}
     </div>
   );
 }
@@ -118,7 +118,18 @@ export function RecipePage({ id }: { id: number }) {
   const [servings, setServings] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
   const [done, setDone] = useState<Set<number>>(new Set());
-  useEffect(() => { api<Recipe>('GET', `/api/recipes/${id}`).then((x) => { setR(x); setServings(x.servings); }).catch(fail); }, [id]);
+  const [awake, setAwake] = useState(false);
+  useEffect(() => { api<Recipe>('GET', `/api/recipes/${id}`).then((x) => { setR(x); setServings((s) => s || x.servings); }).catch(fail); }, [id, refresh.value]);
+  // Beim Kochen: Bildschirm bleibt an, solange das Rezept offen ist
+  useEffect(() => {
+    if (!awake) return;
+    let lock: any = null;
+    const take = () => (navigator as any).wakeLock?.request('screen').then((l: any) => (lock = l)).catch(() => { setAwake(false); say('Das Gerät erlaubt das leider nicht.'); });
+    take();
+    const again = () => { if (document.visibilityState === 'visible') take(); };
+    document.addEventListener('visibilitychange', again);
+    return () => { document.removeEventListener('visibilitychange', again); lock?.release?.(); };
+  }, [awake]);
   if (!r) return <div class="page"><p class="muted pad">Lädt …</p></div>;
   const scale = servings / r.servings;
 
@@ -173,6 +184,7 @@ export function RecipePage({ id }: { id: number }) {
         </div>
       </section>
 
+      <div class="recipe-cols">
       <section class="section">
         <div class="section-head"><h2>Zutaten</h2><Stepper value={servings} onChange={setServings} min={1} max={30} label={servings === 1 ? 'Portion' : 'Portionen'} /></div>
         <ul class="ingredients">
@@ -187,12 +199,17 @@ export function RecipePage({ id }: { id: number }) {
 
       {r.steps.length > 0 && (
         <section class="section">
-          <h2>Zubereitung</h2>
+          <div class="section-head">
+            <h2>Zubereitung</h2>
+            {'wakeLock' in navigator && <button class={`btn small ${awake ? 'on' : ''}`} onClick={() => setAwake(!awake)} aria-pressed={awake}><Icon name="sun" size={16} /> {awake ? 'Bildschirm bleibt an' : 'Bildschirm anlassen'}</button>}
+          </div>
+          <p class="muted small">Tippe auf einen Schritt, wenn er erledigt ist.</p>
           <ol class="steps">
             {r.steps.map((s, i) => <li class={done.has(i) ? 'done' : ''} onClick={() => { const n = new Set(done); n.has(i) ? n.delete(i) : n.add(i); setDone(n); }}><span class="step-no">{i + 1}</span><p>{s}</p></li>)}
           </ol>
         </section>
       )}
+      </div>
       {r.sourceUrl && <p class="muted small">Quelle: <a href={r.sourceUrl} target="_blank" rel="noreferrer">{new URL(r.sourceUrl).hostname}</a></p>}
       {planOpen && <PlanSheet recipe={r} onClose={() => setPlanOpen(false)} />}
     </div>
@@ -226,6 +243,12 @@ function PlanSheet({ recipe, onClose }: { recipe: Recipe; onClose: () => void })
 }
 
 // ---------- Anlegen / Bearbeiten ----------
+/** Schritte trennen: an Leerzeilen; gibt es keine, ist jede Zeile ein Schritt. "1." / "2)" am Anfang fällt weg. */
+export function splitSteps(text: string) {
+  const parts = /\n\s*\n/.test(text) ? text.split(/\n\s*\n/) : text.split('\n');
+  return parts.map((s) => s.replace(/^\s*(schritt\s*)?\d+\s*[.):]\s*/i, '').replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+}
+
 const ingToLine = (i: Recipe['ingredients'][number]) => fmtIngredient(i);
 
 export function RecipeEditPage({ id }: { id: number | null }) {
@@ -273,7 +296,7 @@ export function RecipeEditPage({ id }: { id: number | null }) {
       const body = {
         title, description, servings, prepMin: prepMin || null, totalMin: totalMin || null, kcal: kcal || null,
         tags: tags.split(',').map((t) => t.trim()).filter(Boolean), ingredients: parsed,
-        steps: stepText.split(/\n\s*\n|\n(?=\s*\d+[.)]\s)/).map((s) => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean),
+        steps: splitSteps(stepText),
         sourceUrl, imageUrl: !file && imageUrl ? imageUrl : undefined,
       };
       const r = await api<Recipe>(id === null ? 'POST' : 'PUT', id === null ? '/api/recipes' : `/api/recipes/${id}`, body);
@@ -288,9 +311,9 @@ export function RecipeEditPage({ id }: { id: number | null }) {
   if (!loaded) return <div class="page"><p class="muted pad">Lädt …</p></div>;
   return (
     <form class="page form edit" onSubmit={save}>
-      <header class="page-head">
+      <header class="page-head sticky">
         <button type="button" class="icon-btn" onClick={() => back('/rezepte')} aria-label="Zurück"><Icon name="back" /></button>
-        <h1>{id === null ? 'Neues Rezept' : 'Rezept bearbeiten'}</h1>
+        <h1 class="h-small">{id === null ? 'Neues Rezept' : 'Rezept bearbeiten'}</h1>
         <button class="btn primary" disabled={busy}>{busy ? 'Speichert …' : 'Speichern'}</button>
       </header>
       <label class="photo">
@@ -299,11 +322,11 @@ export function RecipeEditPage({ id }: { id: number | null }) {
       </label>
       <label>Titel<input value={title} onInput={(e) => setTitle(e.currentTarget.value)} required placeholder="z. B. Omas Gulasch" /></label>
       <label>Beschreibung<textarea value={description} onInput={(e) => setDescription(e.currentTarget.value)} rows={2} placeholder="Optional" /></label>
-      <div class="row wrap">
-        <label class="grow">Portionen<span class="field"><Stepper value={servings} onChange={setServings} min={1} max={30} /></span></label>
-        <label class="grow">Arbeitszeit (Min.)<input inputMode="numeric" value={prepMin} onInput={(e) => setPrepMin(e.currentTarget.value.replace(/\D/g, ''))} /></label>
-        <label class="grow">Gesamtzeit (Min.)<input inputMode="numeric" value={totalMin} onInput={(e) => setTotalMin(e.currentTarget.value.replace(/\D/g, ''))} /></label>
-        <label class="grow">kcal pro Portion<input inputMode="numeric" value={kcal} onInput={(e) => setKcal(e.currentTarget.value.replace(/\D/g, ''))} placeholder="optional" /></label>
+      <div class="field-grid">
+        <label>Portionen<span class="field"><Stepper value={servings} onChange={setServings} min={1} max={30} /></span></label>
+        <label>Arbeitszeit (Min.)<input inputMode="numeric" value={prepMin} onInput={(e) => setPrepMin(e.currentTarget.value.replace(/\D/g, ''))} /></label>
+        <label>Gesamtzeit (Min.)<input inputMode="numeric" value={totalMin} onInput={(e) => setTotalMin(e.currentTarget.value.replace(/\D/g, ''))} /></label>
+        <label>kcal pro Portion<input inputMode="numeric" value={kcal} onInput={(e) => setKcal(e.currentTarget.value.replace(/\D/g, ''))} placeholder="optional" /></label>
       </div>
       <label>Schlagwörter<input value={tags} onInput={(e) => setTags(e.currentTarget.value)} placeholder="vegetarisch, schnell, Kinder" /></label>
       <label>Zutaten <span class="muted small">– eine pro Zeile, für {servings} {servings === 1 ? 'Portion' : 'Portionen'}, z. B. „200 g Mehl“, „1 ½ EL Olivenöl“, „2 Zehen Knoblauch“</span>
@@ -315,7 +338,7 @@ export function RecipeEditPage({ id }: { id: number | null }) {
           {parsed.map((i) => <div class="parsed-row"><span class="amt">{i.amount !== null ? fmtAmount(i.amount, i.unit) : '–'}</span><span class="unit">{i.unit ? unitLabel(i.unit, i.amount) : ''}</span><b>{i.name}</b>{i.note && <span class="muted"> ({i.note})</span>}</div>)}
         </div>
       )}
-      <label>Zubereitung <span class="muted small">– Schritte durch eine Leerzeile trennen</span>
+      <label>Zubereitung <span class="muted small">– ein Schritt pro Zeile (oder Absätze mit Leerzeile dazwischen)</span>
         <textarea value={stepText} onInput={(e) => setStepText(e.currentTarget.value)} rows={10} />
       </label>
       <label>Quelle (Link)<input value={sourceUrl} onInput={(e) => setSourceUrl(e.currentTarget.value)} inputMode="url" placeholder="optional" /></label>

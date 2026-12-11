@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, isAndroid, session, setSession, type Person, type User } from '../api';
-import { fail, loadPersons, loadRecipes, me, persons, say } from '../state';
+import { fail, loadPersons, loadRecipes, me, persons, refresh, say } from '../state';
 import { Avatar, Icon, Sheet, Stepper } from '../ui';
 import { portionLabel } from '../util';
 import { APP_VERSION, checkForUpdate } from '../update';
@@ -17,7 +17,7 @@ export function MorePage() {
   const isAdmin = !!me.value?.isAdmin;
   const loadUsers = () => isAdmin && api<User[]>('GET', '/api/users').then(setUsers).catch(fail);
   const loadPantry = () => api('GET', '/api/pantry').then(setPantry).catch(fail);
-  useEffect(() => { loadPersons().catch(fail); loadPantry(); loadUsers(); }, [isAdmin]);
+  useEffect(() => { loadPersons().catch(fail); loadPantry(); loadUsers(); }, [isAdmin, refresh.value]);
 
   async function logout() {
     await api('POST', '/api/auth/logout').catch(() => {});
@@ -100,7 +100,7 @@ export function MorePage() {
 
 function PersonSheet({ p, onClose }: { p: Person | null; onClose: () => void }) {
   const [name, setName] = useState(p?.name ?? '');
-  const [color, setColor] = useState(p?.color ?? COLORS[persons.value.length % COLORS.length]);
+  const [color, setColor] = useState(p?.color ?? (COLORS.find((c) => !persons.value.some((x) => x.color === c)) ?? COLORS[persons.value.length % COLORS.length]));
   const [portion, setPortion] = useState(p?.portion ?? 1);
   const [active, setActive] = useState(p?.active ?? true);
   const [allergies, setAllergies] = useState(p?.allergies ?? '');

@@ -10,6 +10,14 @@ export const week = signal(monday(today()));
 export const myPerson = computed(() => persons.value.find((p) => p.id === me.value?.personId) ?? null);
 export const personById = (id: number) => persons.value.find((p) => p.id === id);
 
+/** Zählt hoch, wenn die App wieder in den Vordergrund kommt: Seiten laden dann neu (Änderungen der Familie) */
+export const refresh = signal(0);
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 20_000) refresh.value++;
+});
+
 export const toast = signal<string | null>(null);
 let tt: ReturnType<typeof setTimeout>;
 export function say(msg: string) { toast.value = msg; clearTimeout(tt); tt = setTimeout(() => (toast.value = null), 3200); }

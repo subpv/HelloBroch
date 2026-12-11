@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, type ShopLine, type ShopList } from '../api';
-import { fail, go, say, week } from '../state';
+import { api, isAndroid, type ShopLine, type ShopList } from '../api';
+import { fail, go, refresh, say, week } from '../state';
 import { Empty, Icon, Sheet } from '../ui';
 import { addDays, monday, today, weekLabel } from '../util';
 import { CATEGORIES } from '../shared/categories';
@@ -14,7 +14,7 @@ export function ShoppingPage() {
   const [showPantry, setShowPantry] = useState(false);
   const [hideDone, setHideDone] = useState(false);
   const load = () => api<ShopList>('GET', `/api/shopping?from=${mon}&to=${to}`).then(setList).catch(fail);
-  useEffect(() => { load(); }, [mon]);
+  useEffect(() => { load(); }, [mon, refresh.value]);
 
   if (!list) return <div class="page"><p class="muted pad">Lädt …</p></div>;
   const main = list.lines.filter((l) => !l.pantry);
@@ -43,9 +43,7 @@ export function ShoppingPage() {
     }
     const ex = list!.extras.filter((x) => !x.checked);
     if (ex.length) { lines.push('', 'Sonstiges'); ex.forEach((x) => lines.push(`- ${x.name}`)); }
-    const text = lines.join('\n');
-    if (navigator.share) navigator.share({ text }).catch(() => {});
-    else navigator.clipboard.writeText(text).then(() => say('Liste kopiert'), () => say('Kopieren ging nicht'));
+    shareText(lines.join('\n'));
   }
 
   const groups = CATEGORIES.map((c) => ({ c, items: main.filter((l) => l.category === c && !(hideDone && l.checked)) })).filter((g) => g.items.length);
@@ -56,7 +54,7 @@ export function ShoppingPage() {
         <h1>Einkauf</h1>
         <div class="week-nav">
           <button class="icon-btn" onClick={() => (week.value = addDays(mon, -7))} aria-label="Vorige Woche"><Icon name="back" /></button>
-          <button class="btn ghost small" onClick={() => (week.value = monday(today()))} disabled={mon === monday(today())}>Diese Woche</button>
+          {mon !== monday(today()) && <button class="btn ghost small" onClick={() => (week.value = monday(today()))}>Diese Woche</button>}
           <button class="icon-btn" onClick={() => (week.value = addDays(mon, 7))} aria-label="Nächste Woche"><Icon name="next" /></button>
         </div>
       </header>
@@ -110,6 +108,19 @@ export function ShoppingPage() {
   );
 }
 
+/** Teilen: Android-Teilen-Menü (WhatsApp, Signal …), sonst Web-Teilen, sonst in die Zwischenablage */
+async function shareText(text: string) {
+  if (isAndroid()) {
+    try { const { Share } = await import('@capacitor/share'); await Share.share({ title: 'Einkaufsliste', text, dialogTitle: 'Einkaufsliste teilen' }); return; } catch { /* abgebrochen oder fehlt */ return; }
+  }
+  if (navigator.share) { navigator.share({ title: 'Einkaufsliste', text }).catch(() => {}); return; }
+  try { await navigator.clipboard.writeText(text); say('Liste kopiert'); return; } catch { /* kein Zugriff */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand('copy'); ta.remove();
+  say(ok ? 'Liste kopiert' : 'Kopieren ging nicht');
+}
+
 function Item({ l, onToggle, onMenu }: { l: ShopLine; onToggle: () => void; onMenu: () => void }) {
   return (
     <div class={`shop-item ${l.checked ? 'done' : ''}`}>
@@ -118,7 +129,7 @@ function Item({ l, onToggle, onMenu }: { l: ShopLine; onToggle: () => void; onMe
         <b>{l.name}</b>{l.amount && <span class="amount"> {l.amount}</span>}
         <span class="sources">{l.sources.join(' · ')}</span>
       </span>
-      <button class="icon-btn small" onClick={onMenu} aria-label="Mehr"><Icon name="more" size={16} /></button>
+      <button class="icon-btn small" onClick={onMenu} aria-label="Abteilung oder Vorrat ändern"><Icon name="dots" size={18} /></button>
     </div>
   );
 }

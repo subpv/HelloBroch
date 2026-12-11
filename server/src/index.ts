@@ -66,9 +66,14 @@ function createUser(username: string, password: string, isAdmin: boolean, displa
   if (get('SELECT id FROM users WHERE username = ?', username)) throw bad('Diesen Benutzernamen gibt es schon.');
   const { salt, hash } = hashPassword(password);
   const id = Number(run('INSERT INTO users(username, salt, hash, is_admin, created_at) VALUES (?,?,?,?,?)', username, salt, hash, isAdmin ? 1 : 0, Date.now()).lastInsertRowid);
-  const n = (get<{ n: number }>('SELECT COUNT(*) n FROM persons')!).n;
-  run('INSERT INTO persons(name, user_id, color, created_at) VALUES (?,?,?,?)', displayName || username, id, COLORS[n % COLORS.length], Date.now());
+  run('INSERT INTO persons(name, user_id, color, created_at) VALUES (?,?,?,?)', displayName || username, id, freeColor(), Date.now());
   return id;
+}
+
+/** Erste Farbe, die noch keine Person hat (damit man alle auseinanderhalten kann) */
+function freeColor() {
+  const used = new Set(all<{ color: string }>('SELECT color FROM persons').map((p) => p.color));
+  return COLORS.find((c) => !used.has(c)) ?? COLORS[used.size % COLORS.length];
 }
 
 function newSession(userId: number, device: string) {
@@ -117,7 +122,7 @@ function savePerson(id: number | null, b: any) {
   const name = str(b.name, 40);
   if (!name) throw bad('Bitte einen Namen eingeben.');
   const portion = Math.min(3, Math.max(0.25, Number(b.portion) || 1));
-  const vals = [name, str(b.color, 9) || COLORS[0], portion, b.active === false ? 0 : 1, str(b.allergies, 300), str(b.dislikes, 300), str(b.diet, 60),
+  const vals = [name, /^#[0-9a-f]{6}$/i.test(b.color ?? '') ? b.color : freeColor(), portion, b.active === false ? 0 : 1, str(b.allergies, 300), str(b.dislikes, 300), str(b.diet, 60),
     numOrNull(b.birthYear), str(b.sex, 10) || null, numOrNull(b.weightKg), numOrNull(b.heightCm)];
   if (id === null) return Number(run(`INSERT INTO persons(name, color, portion, active, allergies, dislikes, diet, birth_year, sex, weight_kg, height_cm, created_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, ...vals, Date.now()).lastInsertRowid);

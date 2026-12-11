@@ -27,6 +27,9 @@ const P: Record<string, string> = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4',
   sparkle: 'M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z',
+  dots: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  refresh: 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15',
 };
 export function Icon({ name, size = 22 }: { name: keyof typeof P | string; size?: number }) {
   return (
@@ -39,6 +42,28 @@ export function Icon({ name, size = 22 }: { name: keyof typeof P | string; size?
 export function Avatar({ p, size = 30, dim = false }: { p: Person | undefined; size?: number; dim?: boolean }) {
   if (!p) return null;
   return <span class={`avatar ${dim ? 'dim' : ''}`} style={{ background: p.color, width: size, height: size, fontSize: size * 0.45 }} title={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>;
+}
+
+// Platzhalter für Rezepte ohne Foto: ein passendes Essens-Emoji auf warmem Verlauf
+const FOOD: [RegExp, string][] = [
+  [/pfannkuchen|crêpe|crepe|waffel|pancake/, '🥞'], [/suppe|eintopf|brühe/, '🍲'], [/curry|dal\b|dal$|linsen/, '🍛'],
+  [/spaghetti|pasta|nudel|lasagne|penne|tagliatelle|carbonara|bolognese/, '🍝'], [/pizza|flammkuchen/, '🍕'], [/burger/, '🍔'],
+  [/salat|bowl/, '🥗'], [/ofen|blech|auflauf|gratin/, '🥘'], [/reis|risotto|paella/, '🍚'], [/fisch|lachs|thunfisch/, '🐟'],
+  [/hähnchen|huhn|chicken|pute/, '🍗'], [/steak|rind|schnitzel|braten|gulasch/, '🥩'], [/wrap|taco|burrito|tortilla|quesadilla/, '🌯'],
+  [/kartoffel|pommes|rösti/, '🥔'], [/brot|toast|sandwich|brotzeit/, '🥪'], [/kuchen|torte|muffin/, '🍰'], [/ei\b|omelett|rührei/, '🍳'],
+  [/müsli|porridge|haferbrei/, '🥣'], [/auswärts|restaurant/, '🍽️'], [/reste/, '🥡'], [/bestell|liefer|döner/, '🛵'], [/fällt aus/, '🚫'],
+];
+export function foodEmoji(title: string, tags: string[] = []) {
+  const t = (title + ' ' + tags.join(' ')).toLowerCase();
+  return FOOD.find(([re]) => re.test(t))?.[1] ?? '🍽️';
+}
+export function Thumb({ src, title, tags, class: cls = '' }: { src?: string; title: string; tags?: string[]; class?: string }) {
+  return <div class={`thumb ${cls}`}>{src ? <img src={src} alt="" loading="lazy" /> : <span class="thumb-ph" aria-hidden="true">{foodEmoji(title, tags)}</span>}</div>;
+}
+
+/** Person mit kleinem Bewertungs-Emoji unten rechts */
+export function RatedAvatar({ p, value, size = 24 }: { p: Person; value: number; size?: number }) {
+  return <span class="rated" title={`${p.name}: ${RATING_TEXT[value]}`}><Avatar p={p} size={size} /><span class="rated-badge">{RATING[value]}</span></span>;
 }
 
 export const RATING = { 1: '😋', 0: '😐', [-1]: '🙅' } as Record<number, string>;
