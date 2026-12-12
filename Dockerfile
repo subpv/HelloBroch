@@ -1,4 +1,4 @@
-# HelloBroch: Server + Weboberfläche (+ Android-APK bei Release-Builds) in einem Image.
+# HelloBroch: Server + Weboberfläche in einem Image. Die Android-App verteilt der BrochStore (store.maidev.dk).
 # Bauen im Repo-Ordner:  docker build -t hellobroch .
 FROM node:22-alpine AS build
 WORKDIR /src
@@ -16,7 +16,7 @@ RUN cd server && npm test && npm run build
 # Laufzeit auf Debian (nicht Alpine), weil das Claude-Code-Programm dort sicher läuft
 FROM node:22-slim
 ARG APP_VERSION=
-ENV NODE_ENV=production APP_VERSION=$APP_VERSION HB_DATA_DIR=/data HB_WEB_DIR=/app/web HB_APK_DIR=/app/apk PORT=8080 NODE_NO_WARNINGS=1 TZ=Europe/Berlin \
+ENV NODE_ENV=production APP_VERSION=$APP_VERSION HB_DATA_DIR=/data HB_WEB_DIR=/app/web PORT=8080 NODE_NO_WARNINGS=1 TZ=Europe/Berlin \
     HOME=/data/home DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates && rm -rf /var/lib/apt/lists/*
 # Claude Code: plant die Woche und schätzt Nährwerte, angemeldet mit deinem Claude-Abo
@@ -25,8 +25,6 @@ RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 WORKDIR /app
 COPY --from=build /src/server/dist/server.mjs server.mjs
 COPY --from=build /src/app/dist web
-# Release-Builds legen hellobroch.apk + latest.json in apk/ (in normalen Builds ist dort nur .keep)
-COPY apk /app/apk
 RUN mkdir -p /data/home
 VOLUME ["/data"]
 EXPOSE 8080

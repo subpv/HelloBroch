@@ -1,0 +1,37 @@
+name: Prüfen
+# Bei jedem Push: Server-Tests, Oberfläche bauen und eine Android-Test-APK (Debug, unsigniert) bauen.
+# Die echte App kommt aus store-release.yml (Tag v…).
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Server testen und bauen
+        run: cd server && npm ci && npm test && npx tsc --noEmit && npm run build
+      - name: Oberfläche bauen
+        run: cd app && npm ci --legacy-peer-deps && npm run build
+
+  android:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    env:
+      BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Java und Android-SDK
+        env:
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless unzip > /dev/null
+          curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/setup-android-sdk.sh" "$BROCH/setup-android-sdk.sh"
+          bash "$RUNNER_TEMP/setup-android-sdk.sh"
+      - name: Debug-APK bauen
+        run: |
+          cd app && npm ci --legacy-peer-deps && npm run build && npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon

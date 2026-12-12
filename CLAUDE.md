@@ -1,8 +1,8 @@
 # HelloBroch – Notizen für Claude
 
-Private Familien-App (Wochenplan, Rezepte, Einkaufsliste) des Besitzers. Hobbyprojekt. Server auf TrueNAS SCALE unter `https://hellobroch.maidev.dk` (Cloudflare-Tunnel, Standard in `api.ts` → `DEFAULT_SERVER`),
+Private Familien-App (Wochenplan, Rezepte, Einkaufsliste) des Besitzers. Hobbyprojekt. Repo: `https://git.maidev.dk/marlo/hellobroch` (Gitea). Server auf TrueNAS SCALE unter `https://hellobroch.maidev.dk` (Cloudflare-Tunnel, Standard in `api.ts` → `DEFAULT_SERVER`),
 Apps für Android und Fedora. **Alles auf Deutsch** (Oberfläche, Texte, Anleitungen). Konzept und offene Schritte: `KONZEPT.md`.
-Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des Besitzers ist `subpv/sport`.
+Aufbau ist von `juice` übernommen; die Sport-App des Besitzers ist `sport`. Android-Updates verteilt der BrochStore (store.maidev.dk), die App hat keinen eigenen Updater.
 
 ## Aufbau
 - `server/src/index.ts` – HTTP-Server + alle API-Routen (ohne Framework), `db.ts` Schema (node:sqlite), `importer.ts` Rezept-Import
@@ -18,7 +18,7 @@ Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des
   `HB_CLAUDE=mock`; der Prompt fürs Sport-Gegenstück steht in `docs/SPORT-PROMPT.md`.
 - Datenmodell: ein Server = ein Haushalt. `users` (Login) ↔ `persons` (essen mit, `portion`, `active`, Allergien). `meals.eaters` =
   JSON-Liste von Personen-IDs + `guests`; Portionen = Summe der Portionsgrößen + Gäste. Einkaufs-Häkchen pro Wochenbereich (`shop_checks`).
-- Android: `app/android` (Capacitor 7), `InstallerPlugin.java` lädt die APK vom eigenen Server und startet die Installation.
+- Android: `app/android` (Capacitor 7), Paketname `dk.maidev.hellobroch` nie ändern. `store/` = Angaben für den BrochStore.
   Klartext-HTTP ist erlaubt (Server im Heimnetz ohne HTTPS).
 - Desktop: `app/src-tauri` (Tauri 2). `main.tsx` leitet die Desktop-App auf die Oberfläche des Servers um (`#token=` übergibt die Anmeldung),
   damit sie mit dem Server aktualisiert wird.
@@ -30,8 +30,10 @@ Aufbau und Update-Mechanik sind von `subpv/juice` übernommen; die Sport-App des
   klicken (Handy 390×844, Desktop 1280×800). Beim ersten Öffnen legt man das Admin-Konto an; „Beispiele laden“ füllt Rezepte.
 
 ## Release
-`docs/RELEASE.md`. Workflow `release.yml` (Version eingeben) → signierte APK + `ghcr.io/subpv/hellobroch:latest`.
-Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` (Alias `hellobroch`). Signierschlüssel nie ändern.
+`docs/RELEASE.md`. Tag `v1.2.3` (mit Nachricht = Release-Notizen) → `.gitea/workflows/store-release.yml` → signierte APK am
+Gitea-Release (versionCode 10203) + `git.maidev.dk/marlo/hellobroch:latest`. Nur Gitea-eigene Workflows (`gitea.*`, kein Marketplace).
+Secrets auf Benutzer-Ebene: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`apps`), `RELEASE_TOKEN`.
+Seit dem Umzug nach Gitea (v1.0.0) gilt der neue Schlüssel: nie mehr ändern.
 Nicht ohne Auftrag releasen.
 
 ## Regeln

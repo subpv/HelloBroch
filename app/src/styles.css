@@ -124,7 +124,6 @@ textarea { resize: vertical; line-height: 1.5; }
 
 .banner { margin: .6rem 1rem 0; padding: .7rem 1rem; border-radius: var(--radius); display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; font-weight: 500; }
 .banner.warn { background: var(--warn-bg); }
-.banner.update { background: var(--accent-soft); }
 .toast {
   position: fixed; z-index: 60; left: 1rem; right: 1rem; margin: 0 auto; width: fit-content; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);
   background: var(--surface-2); color: var(--text); border: 1px solid var(--line); padding: 12px 16px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); text-align: left;

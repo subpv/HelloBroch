@@ -1,7 +1,8 @@
 # Zum Ausprobieren auf einem normalen Rechner mit Docker. Auf TrueNAS: siehe docs/TRUENAS.md
 services:
   hellobroch:
-    build: .
+    image: git.maidev.dk/marlo/hellobroch:latest
+    build: .     # ohne Image: selbst bauen mit  docker compose build
     ports: ["8080:8080"]
     volumes:
       - ./data:/data

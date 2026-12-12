@@ -20,10 +20,10 @@ android {
     signingConfigs {
         release {
             if (System.getenv("ANDROID_KEYSTORE_FILE")) {
+                // Alles aus Umgebungsvariablen (Gitea-Secrets), nie aus dem Repo. Key-Passwort = Keystore-Passwort.
                 storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
-                storeType "pkcs12"
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "hellobroch"
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }

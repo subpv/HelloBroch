@@ -1,4 +1,4 @@
-// Verbindung zur Sport-App (subpv/sport): pro Person ein Schlüssel aus Sport („HelloBroch verbinden“).
+// Verbindung zur Sport-App (Sport): pro Person ein Schlüssel aus Sport („HelloBroch verbinden“).
 // HelloBroch holt damit regelmäßig Körperdaten, Ziel, verbrannte und geplante Trainings-Kalorien.
 // Schnittstelle: docs/SPORT-SCHNITTSTELLE.md
 import { all, get, run } from './db.ts';

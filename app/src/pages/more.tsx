@@ -6,7 +6,7 @@ import { today } from '../util';
 import { Avatar, Icon, Sheet, Stepper, TagInput } from '../ui';
 import { COMMON_ALLERGIES, COMMON_DISLIKES, joinList, splitList } from '../shared/dislikes';
 import { portionLabel } from '../util';
-import { APP_VERSION, checkForUpdate } from '../update';
+import { APP_VERSION } from '../update';
 import { setTheme, theme, type Theme } from '../theme';
 
 const COLORS = ['#e8833a', '#3a9be8', '#5bb974', '#c25bd6', '#e85a5a', '#d6b13a', '#3ac2b8', '#8a7ce8'];
@@ -32,10 +32,6 @@ export function MorePage() {
     await api('POST', '/api/auth/logout').catch(() => {});
     setSession(null);
     if (!isAndroid()) location.hash = '';
-  }
-  async function update() {
-    const r = await checkForUpdate(true);
-    say(r === 'latest' ? 'Du hast die neueste Version.' : r === 'newer' ? 'Neue Version gefunden.' : r === 'unsupported' ? 'Updates kommen hier automatisch mit dem Server.' : 'Konnte nicht nachsehen.');
   }
 
   return (
@@ -103,7 +99,7 @@ export function MorePage() {
         <div class="list">
           <button class="list-row" onClick={() => api('POST', '/api/examples').then((r) => { say(r.added ? `${r.added} Beispielrezepte geladen` : 'Die Beispielrezepte sind schon da'); loadRecipes(); }).catch(fail)}><Icon name="sparkle" size={18} /><span class="grow">Beispielrezepte laden</span></button>
           <button class="list-row" onClick={() => setPwOpen(true)}><Icon name="key" size={18} /><span class="grow">Passwort ändern</span></button>
-          <button class="list-row" onClick={update}><Icon name="download" size={18} /><span class="grow">Nach Update suchen<br /><span class="muted small">App {APP_VERSION} · Server {me.value?.version ?? '…'}</span></span></button>
+          <div class="list-row"><Icon name="download" size={18} /><span class="grow">Version<br /><span class="muted small">App {APP_VERSION} · Server {me.value?.version ?? '…'}{isAndroid() ? ' · Updates kommen über den BrochStore (store.maidev.dk)' : ''}</span></span></div>
           <button class="list-row" onClick={logout}><Icon name="logout" size={18} /><span class="grow">Abmelden<br /><span class="muted small">{me.value?.username} · {session.value?.serverUrl}</span></span></button>
         </div>
       </section>

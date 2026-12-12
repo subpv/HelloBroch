@@ -1,36 +1,44 @@
 # Neue Version veröffentlichen
 
-## Einmalig: Signierschlüssel für die Android-App
-Android installiert ein Update nur, wenn es mit **demselben Schlüssel** signiert ist wie die installierte App.
-Den Schlüssel erzeugst du einmal und speicherst ihn als GitHub-Secret. **Nie ändern und nie verlieren**, sonst
-müssen alle die App deinstallieren und neu installieren.
+Das Repo liegt auf Gitea: https://git.maidev.dk/marlo/hellobroch
+Die Android-App verteilt der **BrochStore** (https://store.maidev.dk); die Handys aktualisieren sich darüber von selbst.
 
-Auf einem Rechner mit Java (z. B. Fedora: `sudo dnf install java-21-openjdk-headless`):
-```bash
-keytool -genkeypair -v -storetype pkcs12 -keystore hellobroch-release.jks -alias hellobroch -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=HelloBroch"
-```
-Es fragt nach einem Passwort: merk es dir (Passwort-Manager).
+## Einmalig: Secrets
+Die Secrets liegen auf Benutzer-Ebene in Gitea (**Einstellungen → Actions → Secrets**) und gelten für alle deine Repos:
 
-```bash
-base64 -w0 hellobroch-release.jks > keystore.txt
-```
+| Secret | Inhalt |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Signierschlüssel (Keystore), base64-kodiert |
+| `ANDROID_KEYSTORE_PASSWORD` | Passwort des Keystores (= Passwort des Schlüssels) |
+| `ANDROID_KEY_ALIAS` | `apps` |
+| `RELEASE_TOKEN` | Gitea-Zugangsschlüssel zum Hochladen von Release und Image |
 
-Auf GitHub: **subpv/HelloBroch → Settings → Secrets and variables → Actions → New repository secret**
-- `ANDROID_KEYSTORE_BASE64` = Inhalt von `keystore.txt`
-- `ANDROID_KEYSTORE_PASSWORD` = dein Passwort
-
-Die Datei `hellobroch-release.jks` an einem sicheren Ort aufheben und `keystore.txt` löschen.
+Der Schlüssel darf sich ab jetzt **nie mehr ändern**, sonst müssen alle die App deinstallieren und neu installieren.
+Den Paketnamen `dk.maidev.hellobroch` nie ändern.
 
 ## Jedes Mal: Release
-1. GitHub → **Actions → Release → Run workflow** → Version eintragen, z. B. `0.2.0` → **Run**.
-2. Nach ca. 10 Minuten gibt es:
-   - das Docker-Image `ghcr.io/subpv/hellobroch:latest` (mit der neuen APK darin),
-   - die APK zusätzlich unter **Releases** zum Herunterladen.
-3. Auf TrueNAS das Image ziehen und die App neu starten (siehe [TRUENAS.md](TRUENAS.md#5-update)).
+Auf deinem Rechner im Repo-Ordner, Versionsnummer jedes Mal höher (erste Gitea-Version: `v1.0.0`):
+```bash
+git tag -a v1.0.1 -m "- was neu ist"
+```
+```bash
+git push origin v1.0.1
+```
+Oder ohne Kommandozeile: Gitea → Repo → **Releases → Tags → Neuer Tag** (mit Nachricht).
 
-Die Android-App erstinstallieren: APK aus dem Release aufs Handy laden und öffnen
-(einmal „Installation aus dieser Quelle erlauben“). Alle weiteren Updates installiert die App selbst vom Server.
+Die Nachricht des Tags wird zu den Release-Notizen im BrochStore. Der Workflow `store-release` baut dann (ca. 10–15 Minuten):
+- die signierte APK am Gitea-Release (der BrochStore holt sie von dort),
+- das Server-Image `git.maidev.dk/marlo/hellobroch:latest` und `:<version>`.
 
-## Desktop-Installer (Fedora, Windows)
+Danach auf TrueNAS das neue Image holen (siehe [TRUENAS.md](TRUENAS.md#5-update)).
+
+Die Versionsnummer der Android-App ergibt sich aus dem Tag: `v1.2.3` → `versionCode` 10203.
+
+## Desktop-Installer (Fedora)
 Nur nötig beim ersten Mal und wenn sich die Desktop-Hülle (`app/src-tauri`) ändert:
-**Actions → Desktop-Apps → Run workflow** mit derselben Versionsnummer. Das `.rpm`, das AppImage und die `.exe` landen im Release.
+Gitea → **Actions → Desktop-Apps → Run workflow** mit der Versionsnummer eines vorhandenen Releases (ohne `v`).
+Das `.rpm` und das AppImage landen am Release. (Einen Windows-Installer baut der Gitea-Runner nicht.)
+
+## Weitere Workflows
+- `checks.yml`: bei jedem Push Tests, Oberfläche und eine Android-Test-APK bauen.
+- `edge-image.yml`: bei jedem Push das Test-Image `git.maidev.dk/marlo/hellobroch:edge`.

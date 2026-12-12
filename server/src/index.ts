@@ -14,7 +14,6 @@ import { cleanSportUrl, syncAll, syncSport, todayYmd } from './sport.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const WEB_DIR = path.resolve(process.env.HB_WEB_DIR ?? '../app/dist');
-const APK_DIR = path.resolve(process.env.HB_APK_DIR ?? './apk');
 const VERSION = process.env.APP_VERSION || '0.0.0-dev';
 
 // ---------- kleine Helfer ----------
@@ -629,8 +628,7 @@ route('DELETE', '/api/persons/:id/sport', ({ user, params }) => {
 
 // ---------- Dateien ----------
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
-  '.apk': 'application/vnd.android.package-archive' };
+  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
 function sendFile(req: Req, res: Res, file: string, cache: string) {
   fs.stat(file, (err, st) => {
@@ -644,17 +642,6 @@ function sendFile(req: Req, res: Res, file: string, cache: string) {
 function staticFile(req: Req, res: Res, url: URL) {
   const p = decodeURIComponent(url.pathname);
   if (p.startsWith('/images/')) return sendFile(req, res, path.join(IMG_DIR, path.basename(p)), 'public, max-age=31536000, immutable');
-  // Android-Update: /app/latest.json und /app/hellobroch.apk (vom Release-Build ins Image gelegt)
-  if (p === '/app/latest.json' || p === '/app/hellobroch.apk') {
-    const f = path.join(APK_DIR, path.basename(p));
-    if (p.endsWith('.json')) {
-      try {
-        const info = JSON.parse(fs.readFileSync(f, 'utf8'));
-        return json(res, 200, { ...info, apk: `/app/hellobroch.apk?v=${encodeURIComponent(info.version)}` });
-      } catch { return json(res, 404, { error: 'Kein Android-Update auf diesem Server' }); }
-    }
-    return sendFile(req, res, f, 'no-cache');
-  }
   const file = path.join(WEB_DIR, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
   if (file.startsWith(WEB_DIR) && fs.existsSync(file) && fs.statSync(file).isFile())
     return sendFile(req, res, file, p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');

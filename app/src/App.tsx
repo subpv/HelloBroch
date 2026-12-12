@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api, cleanUrl, DEFAULT_SERVER, isAndroid, isTauri, offline, servedByServer, session, setSession } from './api';
 import { back, closeToast, go, loadBase, me, route, toast } from './state';
 import { Icon } from './ui';
-import { checkForUpdate, dismissUpdate, installUpdate, update, updateState } from './update';
+import { reloadIfServerNewer } from './update';
 import { RecipesPage, RecipePage, RecipeEditPage } from './pages/recipes';
 import { WeekPage } from './pages/week';
 import { ShoppingPage } from './pages/shopping';
@@ -19,8 +19,8 @@ function Main() {
   const [err, setErr] = useState('');
   useEffect(() => {
     loadBase().catch((e) => setErr(e.message));
-    checkForUpdate();
-    const onFocus = () => { if (document.visibilityState === 'visible') checkForUpdate(); };
+    reloadIfServerNewer();
+    const onFocus = () => { if (document.visibilityState === 'visible') reloadIfServerNewer(); };
     document.addEventListener('visibilitychange', onFocus);
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, [session.value?.token]);
@@ -65,7 +65,6 @@ function Main() {
       <main class="main">
         {offline.value && <div class="banner warn">Offline: du siehst den zuletzt geladenen Stand. Abgehaktes wird später gesendet.</div>}
         {err && !me.value && <div class="banner warn">{err}</div>}
-        <UpdateBanner />
         {page}
       </main>
       {toast.value && (
@@ -81,24 +80,6 @@ function Main() {
 const NavLink = ({ to, icon, label, active }: { to: string; icon: string; label: string; active: boolean }) => (
   <a href={'#' + to} class={`nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
 );
-
-function UpdateBanner() {
-  const u = update.value;
-  if (!u) return null;
-  const st = updateState.value;
-  return (
-    <div class="banner update">
-      <span>Neue Version {u.version} ist da.</span>
-      {st.phase === 'downloading' ? <span>Lädt … {st.percent >= 0 ? `${st.percent} %` : ''}</span>
-        : st.phase === 'installing' ? <span>Installation startet …</span>
-        : <>
-          {st.phase === 'error' && <span>Download fehlgeschlagen.</span>}
-          <button class="btn small primary" onClick={installUpdate}>Aktualisieren</button>
-          <button class="btn small ghost" onClick={dismissUpdate}>Später</button>
-        </>}
-    </div>
-  );
-}
 
 function Login({ needServer = false }: { needServer?: boolean }) {
   const [server, setServer] = useState(localStorage.getItem('hb.server') ?? DEFAULT_SERVER);

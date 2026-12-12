@@ -1,7 +1,7 @@
 # HelloBroch – Konzept
 
 Private App für die Familie: Wochenplan, Rezepte und Einkaufsliste, später verbunden mit der Sport-App
-(`subpv/sport`) für den Kalorienbedarf und einem freiwilligen Essens-Tagebuch.
+(Sport) für den Kalorienbedarf und einem freiwilligen Essens-Tagebuch.
 Hobbyprojekt, läuft auf dem eigenen TrueNAS SCALE, Apps für Android und Fedora (und Browser).
 
 ## Grundideen
@@ -17,8 +17,8 @@ Hobbyprojekt, läuft auf dem eigenen TrueNAS SCALE, Apps für Android und Fedora
   Msp., Zehe, Bund, Dose, Packung, Becher, Glas, Scheibe …).
 - **Einkaufsliste:** fasst gleiche Zutaten zusammen (g/kg, ml/l, Löffel, Stück), rundet Packungen auf,
   sortiert nach Supermarkt-Abteilung, lässt Vorrat (Salz, Öl …) weg, eigene Einträge, abhaken auch offline.
-- **Updates wie bei juice:** Release-Workflow baut APK + Docker-Image; Android installiert Updates vom
-  eigenen Server, Browser/Desktop laden die neue Oberfläche einfach neu.
+- **Updates:** Ein Git-Tag in Gitea baut APK + Docker-Image; die Android-App kommt über den BrochStore
+  (store.maidev.dk), Browser/Desktop laden die neue Oberfläche einfach neu.
 
 ## Stand
 | Schritt | Inhalt | Stand |

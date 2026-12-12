@@ -1,0 +1,73 @@
+name: store-release
+# Neue Version: Tag mit Nachricht anlegen, z. B.  git tag -a v1.0.0 -m "- was neu ist"  und pushen.
+# Baut die signierte Android-APK (hängt am Gitea-Release, der BrochStore verteilt sie)
+# und das Server-Image git.maidev.dk/marlo/hellobroch:latest + :<version>.
+on:
+  push:
+    tags: ['v*']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    env:
+      APP_DIR: app
+      BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Java, Android-SDK, Hilfsskripte
+        env:
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless unzip jq > /dev/null
+          for s in setup-android-sdk.sh gitea-release.sh; do
+            curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/$s" "$BROCH/$s"
+          done
+          bash "$RUNNER_TEMP/setup-android-sdk.sh"
+      - name: Web-Teil bauen
+        env:
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          export APP_VERSION="${TAG#v}"
+          cd "$APP_DIR" && npm ci --legacy-peer-deps && npm run build && npx cap sync android
+      - name: Signierte APK bauen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks" || true
+          echo "Schlüssel-Prüfsumme: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-16)"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null \
+            || { echo "::error::Schlüssel unvollständig, Passwort oder Alias falsch"; exit 1; }
+          v="${TAG#v}"; IFS=. read -r a b c <<< "${v%%-*}"
+          export APP_VERSION_NAME="$v" APP_VERSION_CODE=$(( a*10000 + b*100 + ${c:-0} ))
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          echo "Version $APP_VERSION_NAME, versionCode $APP_VERSION_CODE"
+          cd "$APP_DIR/android" && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - name: Ans Gitea-Release hängen
+        env:
+          GITEA_API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ gitea.ref_name }}
+          NAME: ${{ gitea.event.repository.name }}
+        run: bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" "$NAME-${TAG#v}.apk"
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Server-Image bauen und in Giteas Registry legen
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SERVER: ${{ gitea.server_url }}
+          REPO: ${{ gitea.repository }}
+          ACTOR: ${{ gitea.actor }}
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          host="${SERVER#*://}"; host="${host%%/*}"
+          image="$host/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          echo "$TOKEN" | docker login "$host" -u "$ACTOR" --password-stdin
+          docker build --build-arg APP_VERSION="${TAG#v}" -t "$image:latest" -t "$image:${TAG#v}" .
+          docker push "$image:latest" && docker push "$image:${TAG#v}"

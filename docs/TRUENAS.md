@@ -12,7 +12,7 @@ Darin liegen die Datenbank und die Rezeptfotos. Es bleibt klein.
 | Feld | Wert |
 |---|---|
 | Application name | `hellobroch` |
-| Image repository | `ghcr.io/subpv/hellobroch` |
+| Image repository | `git.maidev.dk/marlo/hellobroch` |
 | Image tag | `latest` |
 | Port | Container-Port `8080` → Host-Port `30091` (oder ein anderer freier Port) |
 | Storage | Host Path: dein Dataset `/mnt/tank/apps/hellobroch` → Mount Path `/data` |
@@ -25,7 +25,7 @@ Beim ersten Öffnen legst du dein Konto an (das wird Admin). Die Familie bekommt
 ```yaml
 services:
   hellobroch:
-    image: ghcr.io/subpv/hellobroch:latest
+    image: git.maidev.dk/marlo/hellobroch:latest
     ports:
       - "30091:8080"
     volumes:
@@ -36,9 +36,8 @@ services:
     restart: unless-stopped
 ```
 
-Ist das Paket auf GitHub privat, musst du es einmal öffentlich machen
-(GitHub → dein Profil → Packages → hellobroch → Package settings → Change visibility)
-oder in TrueNAS unter **Apps → Configuration → Docker Registries** deinen GitHub-Zugang eintragen.
+Ist das Paket in Gitea privat, trag in TrueNAS unter **Apps → Configuration → Docker Registries** deinen
+Gitea-Zugang ein (URI `git.maidev.dk`, Benutzer `marlo`, als Passwort einen Gitea-Zugangsschlüssel mit Leserecht für Pakete).
 
 ## 3. Von außen erreichbar: hellobroch.maidev.dk
 Wie bei juice über deinen Cloudflare-Tunnel:
@@ -52,8 +51,8 @@ Danach `https://hellobroch.maidev.dk` öffnen und das erste Konto anlegen.
 
 ## 4. Apps verbinden
 - **Browser:** `https://hellobroch.maidev.dk` (im Heimnetz geht auch `http://<NAS-IP>:30091`)
-- **Android:** APK installieren (siehe [RELEASE.md](RELEASE.md)), anmelden. Die App verbindet sich von selbst mit `hellobroch.maidev.dk`.
-- **Fedora:** `.rpm` aus dem GitHub-Release installieren:
+- **Android:** im BrochStore (https://store.maidev.dk) installieren, anmelden. Die App verbindet sich von selbst mit `hellobroch.maidev.dk`.
+- **Fedora:** `.rpm` aus dem Release auf https://git.maidev.dk/marlo/hellobroch/releases installieren:
   ```bash
   sudo dnf install ./HelloBroch-*.x86_64.rpm
   ```
@@ -65,11 +64,11 @@ die zuletzt geladene Einkaufsliste, und Abgehaktes wird später gesendet.
 ## 5. Update
 Wenn eine neue Version gebaut wurde (siehe [RELEASE.md](RELEASE.md)), in der TrueNAS-Shell:
 ```bash
-sudo docker pull ghcr.io/subpv/hellobroch:latest
+sudo docker pull git.maidev.dk/marlo/hellobroch:latest
 ```
 Dann die App in **Apps** einmal neu starten (oder bei der App auf **Update** klicken, wenn TrueNAS es anbietet).
 - Browser und Desktop-App laden die neue Oberfläche von selbst.
-- Android-Apps zeigen „Neue Version ist da“ → **Aktualisieren** tippen.
+- Die Android-App aktualisiert der BrochStore.
 
 ## 6. Sicherung
 Mach Snapshots vom Dataset `hellobroch` (**Data Protection → Periodic Snapshot Tasks**). Darin steckt alles.

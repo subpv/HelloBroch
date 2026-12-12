@@ -1,10 +1,10 @@
 # Prompt für Claude Code im Projekt Sport
 
-Diesen Text in eine neue Claude-Code-Sitzung im Projekt **subpv/sport** einfügen (alles ab der Linie).
+Diesen Text in eine neue Claude-Code-Sitzung im Projekt **Sport** einfügen (alles ab der Linie).
 
 ---
 
-Bitte baue in Sport eine Verbindung zu meiner Essens-App **HelloBroch** (eigenes Repo `subpv/hellobroch`, läuft auf
+Bitte baue in Sport eine Verbindung zu meiner Essens-App **HelloBroch** (eigenes Repo `https://git.maidev.dk/marlo/hellobroch`, läuft auf
 `https://hellobroch.maidev.dk`). HelloBroch plant das Familienessen und soll wissen, wie viel ich an welchem Tag brauche.
 Dafür fragt der HelloBroch-Server **meinen Sport-Server** ab, mit einem Schlüssel, den ich in Sport erstelle.
 Sport muss nichts nach HelloBroch senden. Halte dich genau an die Schnittstelle unten, HelloBroch ist schon fertig dafür.
@@ -81,4 +81,4 @@ Regeln:
 - Danach committen, pushen, Pull Request; CI muss grün sein.
 
 Zum Prüfen von HelloBroch-Seite: dort gibt es einen Test (`server/test/needs.test.ts`) und die Beschreibung
-`docs/SPORT-SCHNITTSTELLE.md` im Repo `subpv/hellobroch`.
+`docs/SPORT-SCHNITTSTELLE.md` im Repo `https://git.maidev.dk/marlo/hellobroch`.

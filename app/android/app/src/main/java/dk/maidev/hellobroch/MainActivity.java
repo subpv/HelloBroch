@@ -19,8 +19,6 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Installiert App-Updates direkt vom eigenen Server (siehe app/src/update.ts)
-        registerPlugin(InstallerPlugin.class);
         // Status- und Navigationsleiste folgen der Darstellung der App (siehe app/src/theme.ts)
         registerPlugin(ThemePlugin.class);
         super.onCreate(savedInstanceState);

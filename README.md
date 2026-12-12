@@ -9,13 +9,15 @@ Wie ein Kochbox-Abo, nur ohne Box: du entscheidest, was es diese Woche gibt, und
 - **Vorschläge** nach Bewertungen, mit Warnung bei Allergien und Abneigungen
 - **Einkaufsliste:** zusammengefasst, nach Supermarkt-Abteilung sortiert, Vorrat ausgeblendet, abhaken auch offline, teilen
 - **Deutsche Mengeneinheiten:** g, kg, ml, l, EL, TL, Prise, Msp., Zehe, Bund, Dose, Packung, Becher …
-- **Apps:** Android, Fedora (und Windows), Browser; Updates kommen vom eigenen Server
+- **Apps:** Android (über den BrochStore, store.maidev.dk), Fedora, Browser; Updates kommen von selbst
 
-Geplant: Verbindung mit der Sport-App (Kalorienbedarf) und ein freiwilliges Essens-Tagebuch, siehe [KONZEPT.md](KONZEPT.md).
+Mit der Sport-App verbunden passen sich Portionen dem Kalorienbedarf an; Claude macht auf Wunsch den Wochenplan. Mehr in [KONZEPT.md](KONZEPT.md).
+
+Repo: https://git.maidev.dk/marlo/hellobroch
 
 ## Einrichten
 - Server auf TrueNAS SCALE: [docs/TRUENAS.md](docs/TRUENAS.md)
-- Neue Version bauen, Android-App installieren: [docs/RELEASE.md](docs/RELEASE.md)
+- Neue Version veröffentlichen: [docs/RELEASE.md](docs/RELEASE.md)
 
 ## Aufbau
 | Ordner | Inhalt |
@@ -24,6 +26,8 @@ Geplant: Verbindung mit der Sport-App (Kalorienbedarf) und ein freiwilliges Esse
 | `app/` | Oberfläche (Preact + TypeScript + Vite), für Android mit Capacitor (`app/android`), für Desktop mit Tauri (`app/src-tauri`) |
 | `app/src/shared/` | Mengeneinheiten, Zutaten-Parser, Supermarkt-Abteilungen (von App und Server genutzt) |
 | `docs/` | Anleitungen |
+| `store/` | Name, Beschreibung, Icon und Screenshots für den BrochStore |
+| `.gitea/workflows/` | Release (Tag `v…`), Prüfen, Edge-Image, Desktop-Apps |
 
 ## Entwickeln
 ```bash
