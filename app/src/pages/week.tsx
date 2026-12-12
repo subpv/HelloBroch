@@ -327,7 +327,7 @@ function ClaudePlanSheet({ mon, onClose, onSaved }: { mon: string; onClose: () =
                       <span class="meal-slot">{dayLong(m.date)} · {SLOT_LABEL[m.slot]}</span>
                       <b>{m.title}</b>
                       <span class="muted small">{m.reason}</span>
-                      <span class="suggest-portions">{Object.entries(m.portions).map(([id, f]) => { const p = personById(+id); return p ? <span><Avatar p={p} size={16} /> {portionStr(f)}</span> : null; })}{m.kcal ? <span class="muted">{m.kcal} kcal/Port.</span> : null}</span>
+                      <span class="suggest-portions">{Object.entries(m.portions).map(([id, f]) => { const p = personById(+id); return p ? <span><Avatar p={p} size={20} /> {portionStr(f)}</span> : null; })}{m.kcal ? <span class="muted">{m.kcal} kcal/Port.</span> : null}</span>
                     </span>
                   </button>
                 );

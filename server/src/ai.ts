@@ -203,7 +203,7 @@ if (MODE === 'mock') {
     const ids = [...prompt.matchAll(/^- id (\d+): /gm)].map((m) => Number(m[1]));
     return JSON.stringify({
       meals: slots.map((s, i) => ({ date: s.date, slot: s.slot, recipe_id: ids[i % ids.length], reason: i % 2 ? 'Schnell gemacht und alle mögen es.' : 'Sättigend für den Trainingstag.' })),
-      summary: 'Abwechslungsreiche Woche mit schnellen Gerichten unter der Woche (Testmodus).',
+      summary: 'Abwechslungsreiche Woche mit schnellen Gerichten unter der Woche.',
     });
   });
 }

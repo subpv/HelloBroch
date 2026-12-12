@@ -434,7 +434,7 @@ a.card:active { transform: scale(.98); }
 .suggest .check { width: 26px; height: 26px; border-radius: 8px; }
 .suggest .check.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .suggest-portions { display: flex; flex-wrap: wrap; gap: .3rem .7rem; font-size: .78rem; font-weight: 700; margin-top: .15rem; }
-.suggest-portions span { display: inline-flex; align-items: center; gap: .25rem; }
+.suggest-portions > span { display: inline-flex; align-items: center; gap: .25rem; }
 
 /* Mehr */
 .status-dot { font-size: .8rem; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: .35rem; }
