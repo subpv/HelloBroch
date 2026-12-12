@@ -18,6 +18,13 @@ jobs:
     steps:
       - uses: https://gitea.com/actions/checkout@v4
         with: { fetch-depth: 0 }
+      - name: Tag mit Nachricht holen (checkout legt ihn ohne Nachricht an; die Nachricht sind die Release-Notizen)
+        env:
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          echo "Notizen:"; git tag -l --format='%(contents)' "$TAG"
       - name: Java, Android-SDK, Hilfsskripte
         env:
           GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
