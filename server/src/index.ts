@@ -8,7 +8,7 @@ import { importRecipe, downloadImage, imageExt, ImportError } from './importer.t
 import { EXAMPLES } from './examples.ts';
 import { parseIngredient, mergeIngredients, nameKey, type Ingredient } from '../../app/src/shared/units.ts';
 import { guessCategory, CATEGORIES } from '../../app/src/shared/categories.ts';
-import { claudeStatus, getJob, runningJobs, startJob, MODE } from './claude.ts';
+import { claudeStatus, ensureClaudeCli, getJob, runningJobs, startJob, MODE } from './claude.ts';
 import { autoPortions, estimateNutrition, needsBetween, portionOf, setSetting, suggestWeek, type NeedsTable } from './ai.ts';
 import { cleanSportUrl, syncAll, syncSport, todayYmd } from './sport.ts';
 
@@ -679,6 +679,7 @@ const server = http.createServer(async (req, res) => {
 
 if (process.env.HB_NO_LISTEN !== '1') {
   server.listen(PORT, () => console.log(`HelloBroch ${VERSION} läuft auf Port ${PORT} (Web: ${WEB_DIR}, Claude: ${MODE})`));
+  ensureClaudeCli(); // Claude-Programm nach /data laden bzw. aktualisieren
   // Trainingsdaten aus Sport halbstündlich holen; fehlende Nährwerte nach dem Start ergänzen
   setInterval(() => syncAll(30).catch(() => {}), 10 * 60_000).unref();
   setTimeout(() => { syncAll(30).catch(() => {}); scheduleNutrition(); }, 5000).unref();

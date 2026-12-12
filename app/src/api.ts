@@ -118,7 +118,7 @@ export interface Meal {
   kcal: number | null; portions: Record<string, number>;
 }
 export interface AiStatus {
-  mode: 'claude' | 'mock' | 'off'; ready: boolean; model: string; lastError: string | null; limitedUntil: string | null;
+  mode: 'claude' | 'mock' | 'off'; ready: boolean; model: string; lastError: string | null; limitedUntil: string | null; installing?: boolean;
   autoPortions: boolean; missingNutrition: number; jobs: { id: string; kind: string }[];
 }
 export interface Job<T = unknown> { id: string; kind: string; status: 'running' | 'done' | 'error'; result: T | null; error: string | null }

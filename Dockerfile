@@ -19,9 +19,8 @@ ARG APP_VERSION=
 ENV NODE_ENV=production APP_VERSION=$APP_VERSION HB_DATA_DIR=/data HB_WEB_DIR=/app/web PORT=8080 NODE_NO_WARNINGS=1 TZ=Europe/Berlin \
     HOME=/data/home DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates && rm -rf /var/lib/apt/lists/*
-# Claude Code: plant die Woche und schätzt Nährwerte, angemeldet mit deinem Claude-Abo
-# (CLAUDE_CODE_OAUTH_TOKEN, einmal am PC mit `claude setup-token` erzeugen). Kein API-Schlüssel nötig. Ohne Token ist Claude aus.
-RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
+# Claude Code (plant die Woche, schätzt Nährwerte; angemeldet mit deinem Claude-Abo über CLAUDE_CODE_OAUTH_TOKEN)
+# steckt NICHT im Image: es ist zu groß für den Upload über Cloudflare. Der Server lädt es beim Start nach /data/claude-cli.
 WORKDIR /app
 COPY --from=build /src/server/dist/server.mjs server.mjs
 COPY --from=build /src/app/dist web

@@ -14,7 +14,8 @@ Aufbau ist von `juice` übernommen; die Sport-App des Besitzers ist `sport`. And
   `pages/shopping.tsx`, `pages/more.tsx`, `api.ts` (Token, Offline-Cache für GET, Warteschlange fürs Abhaken), `update.ts`.
 - Claude & Sport: `server/src/claude.ts` (Claude-Code-CLI mit Abo-Token wie in Sport, Warteschlange, Hintergrund-Jobs),
   `ai.ts` (Nährwerte schätzen, Wochenvorschlag, Bedarfstabelle), `sport.ts` (Abruf der Sport-Schnittstelle,
-  `docs/SPORT-SCHNITTSTELLE.md`), `app/src/shared/needs.ts` (Bedarf + Portionen, Server und App). Lokal testen mit
+  `docs/SPORT-SCHNITTSTELLE.md`), `app/src/shared/needs.ts` (Bedarf + Portionen, Server und App). Das Claude-Programm steckt nicht im Image
+  (300-MB-Datei, Cloudflare erlaubt max. 100 MB pro Upload): `ensureClaudeCli` lädt es beim Start nach `/data/claude-cli`. Lokal testen mit
   `HB_CLAUDE=mock`; der Prompt fürs Sport-Gegenstück steht in `docs/SPORT-PROMPT.md`.
 - Datenmodell: ein Server = ein Haushalt. `users` (Login) ↔ `persons` (essen mit, `portion`, `active`, Allergien). `meals.eaters` =
   JSON-Liste von Personen-IDs + `guests`; Portionen = Summe der Portionsgrößen + Gäste. Einkaufs-Häkchen pro Wochenbereich (`shop_checks`).

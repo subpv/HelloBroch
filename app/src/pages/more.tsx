@@ -291,7 +291,7 @@ function ClaudeSection() {
   if (!st) return null;
   return (
     <section class="section claude-section">
-      <div class="section-head"><h2><Icon name="sparkle" size={18} /> Claude</h2><span class={`status-dot ${st.ready ? 'ok' : st.mode === 'off' ? '' : 'warn'}`}>{st.mode === 'off' ? 'nicht eingerichtet' : st.limitedUntil ? 'Limit erreicht' : st.mode === 'mock' ? 'Testmodus' : 'bereit'}</span></div>
+      <div class="section-head"><h2><Icon name="sparkle" size={18} /> Claude</h2><span class={`status-dot ${st.ready ? 'ok' : st.mode === 'off' ? '' : 'warn'}`}>{st.mode === 'off' ? 'nicht eingerichtet' : st.limitedUntil ? 'Limit erreicht' : st.installing && !st.ready ? 'wird eingerichtet …' : st.mode === 'mock' ? 'Testmodus' : 'bereit'}</span></div>
       {st.mode === 'off' ? (
         <div class="small">
           <p>Claude plant die Woche und schätzt Nährwerte, mit deinem normalen Claude-Abo (wie in Sport, ohne API-Schlüssel). Einrichten auf dem Server:</p>

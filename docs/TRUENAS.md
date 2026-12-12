@@ -85,7 +85,9 @@ Die Anfragen zählen zu deinem normalen Claude-Limit.
    (Du kannst denselben Schlüssel wie bei Sport nehmen.) Wie ein Passwort behandeln.
 2. TrueNAS → **Apps** → `hellobroch` → **Edit** → bei **Environment** hinzufügen:
    `CLAUDE_CODE_OAUTH_TOKEN` = der Schlüssel. Speichern, die App startet neu.
-3. In HelloBroch unter **Mehr → Claude** steht dann „bereit“.
+3. Beim ersten Start lädt HelloBroch das Claude-Programm (ca. 300 MB) in dein Dataset (`claude-cli`), das dauert
+   ein paar Minuten („wird eingerichtet …“). Danach steht in HelloBroch unter **Mehr → Claude** „bereit“.
+   Bei jedem Neustart wird es von selbst aktualisiert.
 
 Optional: `CLAUDE_MODEL` = `opus` (gründlicher, braucht mehr vom Limit; Standard ist `sonnet`).
 Ohne Schlüssel läuft alles andere ganz normal, nur ohne Claude.

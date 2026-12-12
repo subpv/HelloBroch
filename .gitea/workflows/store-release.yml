@@ -8,7 +8,7 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    container: node:22-bookworm
+    container: node:22-trixie
     env:
       APP_DIR: app
       BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
