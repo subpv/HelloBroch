@@ -1,6 +1,6 @@
 // Starten (im Repo-Ordner, nach `cd server && npm run build` und `cd app && npx vite build`):  node store/make-screenshots.mjs
 //
-// Erzeugt die Bilder für den BrochStore (store/screenshots/01.png …) im Handy-Format (Pixel 7) und store/icon.png.
+// Erzeugt die Bilder für den BrochStore (store/screenshots/01.png …) im Handy-Format (Pixel 7). Das Icon macht app/scripts/make-icons.mjs.
 // Startet dafür einen Test-Server mit erfundenen Beispieldaten (eigener Datenordner, Claude im Testmodus,
 // nachgebaute Sport-App) und räumt danach alles wieder weg. Echte Daten werden nie angefasst.
 import { spawn } from 'node:child_process';
@@ -162,14 +162,6 @@ await page.keyboard.press('Escape');
 // 6. Ein Essen planen: wer isst mit, Gäste, Portionen
 await open('/woche');
 await page.locator('.meal:has-text("Curry")').click(); await sleep(500); await shot();
-
-// Icon: das echte App-Logo (app/public/favicon.svg) so, wie Android es zeigt:
-// Hintergrund #12161D (ic_launcher_background), Logo 75 % groß in der Mitte (wie ic_launcher_foreground im sichtbaren Bereich)
-const svg = fs.readFileSync(path.join(ROOT, 'app', 'public', 'favicon.svg'), 'utf8').replace('<svg ', '<svg width="384" height="384" ');
-const ip = await browser.newPage({ viewport: { width: 512, height: 512 } });
-await ip.setContent(`<html><body style="margin:0"><div style="width:512px;height:512px;display:grid;place-items:center;background:#12161D">${svg}</div></body></html>`);
-await ip.screenshot({ path: path.join(ROOT, 'store', 'icon.png') });
-console.log('Icon');
 
 await browser.close();
 if (errors.length) { console.error('Fehler in der App:\n' + errors.join('\n')); process.exitCode = 1; }

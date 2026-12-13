@@ -2,5 +2,6 @@
   "name": "HelloBroch",
   "summary": "Wochenplan, Rezepte und Einkaufsliste für die Familie.",
   "category": "Essen & Trinken",
-  "color": "#4FC583"
+  "color": "#4FC583",
+  "web": "https://hellobroch.maidev.dk"
 }

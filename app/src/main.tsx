@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './App';
+import { InstallHint } from './installHint';
 import { isTauri, session, setSession } from './api';
 import './styles.css';
 import { applyTheme } from './theme';
@@ -27,6 +28,6 @@ async function start() {
       return;
     } catch { /* Server nicht erreichbar: mitgelieferte Oberfläche benutzen */ }
   }
-  render(<App />, document.getElementById('app')!);
+  render(<><App /><InstallHint /></>, document.getElementById('app')!);
 }
 start();
