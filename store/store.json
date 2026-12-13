@@ -3,5 +3,9 @@
   "summary": "Wochenplan, Rezepte und Einkaufsliste für die Familie.",
   "category": "Essen & Trinken",
   "color": "#4FC583",
-  "web": "https://hellobroch.maidev.dk"
+  "web": "https://hellobroch.maidev.dk",
+  "en": {
+    "summary": "Meal plan, recipes and shopping list for the family.",
+    "category": "Food & Drink"
+  }
 }

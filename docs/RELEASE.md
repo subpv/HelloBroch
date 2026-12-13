@@ -19,14 +19,21 @@ Den Paketnamen `dk.maidev.hellobroch` nie ändern.
 ## Jedes Mal: Release
 Auf deinem Rechner im Repo-Ordner, Versionsnummer jedes Mal höher (erste Gitea-Version: `v1.0.0`):
 ```bash
-git tag -a v1.0.1 -m "- was neu ist"
+git tag -a v1.0.3 -m "- was neu ist
+
+English:
+- what's new"
 ```
 ```bash
-git push origin v1.0.1
+git push origin v1.0.3
 ```
 Oder ohne Kommandozeile: Gitea → Repo → **Releases → Tags → Neuer Tag** (mit Nachricht).
 
-Die Nachricht des Tags wird zu den Release-Notizen im BrochStore. Der Workflow `store-release` baut dann (ca. 10–15 Minuten):
+Die Nachricht des Tags wird zu den Release-Notizen im BrochStore: oben Deutsch, dann eine Zeile `English:` und
+darunter dasselbe auf Englisch. Der Store zeigt jedem nur seine Sprache.
+Die Store-Texte stehen in `store/` (Deutsch: `store.json`, `description.md`; Englisch: `"en"` in `store.json`, `description.en.md`).
+
+Der Workflow `store-release` baut dann (ca. 10–15 Minuten):
 - die signierte APK am Gitea-Release (der BrochStore holt sie von dort),
 - das Server-Image `git.maidev.dk/marlo/hellobroch:latest` und `:<version>`.
 

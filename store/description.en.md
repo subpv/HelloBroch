@@ -1,0 +1,5 @@
+- Plan together what you'll eat this week
+- The shopping list writes itself, sorted by supermarket aisle
+- Everyone says what they like – allergies and dislikes are taken into account
+- Portions fit each person, including kids and after a workout
+- Claude suggests a whole week for you at the tap of a button
