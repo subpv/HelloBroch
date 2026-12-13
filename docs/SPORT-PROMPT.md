@@ -78,7 +78,7 @@ Regeln:
 - Tests in `server/test/` (wie die bestehenden): Schlüssel erstellen/prüfen/widerrufen, 401 bei falschem Schlüssel, alle Tage
   im Zeitraum vorhanden, Gerätewert vs. Schätzung, Ruheanteil abgezogen, geplante Einheiten nur ab heute, erledigte/übersprungene nicht geplant.
 - README: kurzer Abschnitt „HelloBroch“ (was geteilt wird, wie man verbindet).
-- Danach committen, pushen, Pull Request; CI muss grün sein.
+- Danach committen und pushen; alle Tests müssen grün sein. Nicht releasen, das sage ich dir extra.
 
 Zum Prüfen von HelloBroch-Seite: dort gibt es einen Test (`server/test/needs.test.ts`) und die Beschreibung
 `docs/SPORT-SCHNITTSTELLE.md` im Repo `https://git.maidev.dk/marlo/hellobroch`.
